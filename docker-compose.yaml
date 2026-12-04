@@ -23,7 +23,7 @@ services:
   # S3-compatible storage for promo stories, profile photos and identity documents (MINIO_* settings; the app uses
   # the MinIO client, which speaks plain S3). SeaweedFS replaces the MinIO image, which is no longer published.
   # Local and E2E: `docker compose --profile local up -d storage storage-init`; on a single server: profile
-  # `storage` (docs/DEPLOY.md). MINIO_URL must be reachable by the app and by browsers (presigned links).
+  # `storage` (docs/DEPLOY.md). The API reaches it at MINIO_URL, browsers at MINIO_PUBLIC_URL (presigned links).
   storage:
     image: chrislusf/seaweedfs:3.97
     container_name: paygenix-storage
@@ -146,6 +146,8 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+      # storage links when there is no domain (MEDIA_DOMAIN=<server IP>:8443, docs/DEPLOY.md)
+      - "8443:8443"
     volumes:
       - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data

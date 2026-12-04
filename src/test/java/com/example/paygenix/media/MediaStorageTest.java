@@ -48,7 +48,7 @@ class MediaStorageTest {
         ArgumentCaptor<PutObjectArgs> sent = ArgumentCaptor.forClass(PutObjectArgs.class);
         verify(minio).putObject(sent.capture());
         assertThat(sent.getValue().object()).isEqualTo(key);
-        assertThat(withBucket(new ProfileMediaStorage(minio)).uploadProfileImage(file("photo.png"), 7L)) // declared image/jpeg wins over the name
+        assertThat(withBucket(new ProfileMediaStorage(minio, minio)).uploadProfileImage(file("photo.png"), 7L)) // declared image/jpeg wins over the name
                 .matches("profiles/7/[0-9a-f-]{36}\\.jpg");
     }
 
@@ -57,7 +57,7 @@ class MediaStorageTest {
     @NullAndEmptySource
     @ValueSource(strings = {"noextension", "page.html", "a.b/c", "evil.svg"})
     void extensionComesFromContentType(String name) throws Exception {
-        assertThat(withBucket(new ProfileMediaStorage(minio)).uploadProfileImage(file(name), 1L))
+        assertThat(withBucket(new ProfileMediaStorage(minio, minio)).uploadProfileImage(file(name), 1L))
                 .matches("profiles/1/[0-9a-f-]{36}\\.jpg");
     }
 
@@ -65,12 +65,12 @@ class MediaStorageTest {
     @Test
     void profilePhotoRejectsVideo() throws Exception {
         MockMultipartFile video = new MockMultipartFile("file", "clip.mp4", "video/mp4", com.example.paygenix.support.TestFiles.content("video/mp4", 16));
-        assertThatThrownBy(() -> withBucket(new ProfileMediaStorage(minio)).uploadProfileImage(video, 1L))
+        assertThatThrownBy(() -> withBucket(new ProfileMediaStorage(minio, minio)).uploadProfileImage(video, 1L))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
         verify(minio, never()).putObject(any());
         assertThat(withBucket(new StoryMediaStorage(minio)).uploadStoryMedia(video, 1L)).endsWith(".mp4");
         MockMultipartFile withParams = new MockMultipartFile("file", "a", "Image/PNG; charset=binary", com.example.paygenix.support.TestFiles.content("image/png", 16));
-        assertThat(withBucket(new ProfileMediaStorage(minio)).uploadProfileImage(withParams, 1L)).endsWith(".png");
+        assertThat(withBucket(new ProfileMediaStorage(minio, minio)).uploadProfileImage(withParams, 1L)).endsWith(".png");
     }
 
     // the first bytes must match the declared type: a script sent as image/jpeg is refused
@@ -98,7 +98,7 @@ class MediaStorageTest {
     void storageFailureIsServiceUnavailable() throws Exception {
         when(minio.putObject(any(PutObjectArgs.class))).thenThrow(new IOException("connection refused"));
 
-        assertUnavailable(() -> withBucket(new ProfileMediaStorage(minio)).uploadProfileImage(file("photo.jpg"), 1L));
+        assertUnavailable(() -> withBucket(new ProfileMediaStorage(minio, minio)).uploadProfileImage(file("photo.jpg"), 1L));
         assertUnavailable(() -> withBucket(new StoryMediaStorage(minio)).uploadStoryMedia(file("photo.jpg"), 1L));
     }
 

@@ -58,7 +58,8 @@ never change.
 | `GOOGLE_REDIRECT_URI` | `https://APP_DOMAIN/login/oauth2/code/google`, and the same URI in the Google console |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google console |
 | `DB_PASSWORD`, `JWT_SECRET`, `CARD_PAN_HMAC_KEY` | new random values |
-| `MINIO_URL` | `https://MEDIA_DOMAIN` |
+| `MINIO_URL` | `http://storage:8333` (the API's own route, on the compose network) |
+| `MINIO_PUBLIC_URL` | `https://MEDIA_DOMAIN` (what the presigned links in browsers point at) |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | new random values (the storage container takes the same ones) |
 | `MAIL_*` | a real SMTP account (a Gmail app password works for a demo) |
 | `STRIPE_SECRET_KEY` | `sk_test_...` (Stripe dashboard → Developers → API keys, **test mode**) |
@@ -74,8 +75,37 @@ docker compose --profile storage --profile tls up -d --build
 
 - `storage-init` creates the buckets `stories`, `profile` and `kyc` and exits. Running it again does nothing.
 - The web container waits until the API's readiness check (database and Redis) passes.
-- To use an external S3 store instead, leave out `--profile storage`, point `MINIO_URL` at it, create the three
-  buckets there, and delete the `MEDIA_DOMAIN` block from `ops/caddy/Caddyfile`.
+- To use an external S3 store instead, leave out `--profile storage`, point `MINIO_URL` at it (and leave
+  `MINIO_PUBLIC_URL` blank), create the three buckets there, and delete the `MEDIA_DOMAIN` block from
+  `ops/caddy/Caddyfile`.
+
+### Without a domain (an IP address only)
+
+For a first look before DNS exists (T-147). Caddy then signs the certificate with its own CA. Browsers warn once per
+address until you accept it: open `https://<IP>` and `https://<IP>:8443` once each, or photos and documents will not
+load.
+
+| Key | Value |
+|---|---|
+| `APP_DOMAIN` | `<IP>` |
+| `MEDIA_DOMAIN` | `<IP>:8443` |
+| `ACME_EMAIL` | `internal` |
+| `APP_BASE_URL`, `APP_WEB_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` | `https://<IP>` |
+| `MINIO_PUBLIC_URL` | `https://<IP>:8443` |
+
+Open the extra port as well: `ufw allow 8443/tcp`.
+
+What does not work until there is a domain:
+- **Google sign-in:** Google accepts no IP address as a redirect URI.
+- **Stripe webhooks:** Stripe wants a certificate it trusts, so top-ups are never credited. Leave the Stripe keys
+  blank; top-ups then answer 503.
+
+Without SMTP settings, run `docker compose --profile local up -d mailpit` and set `MAIL_HOST=mailpit`,
+`MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false` and `MAIL_STARTTLS_ENABLE=false`. Read the codes through an SSH tunnel:
+`ssh -L 8025:127.0.0.1:8025 server`, then open http://localhost:8025.
+
+Moving to a domain later: set the names and an email address in place of the IP values, then run
+`docker compose --profile storage --profile tls up -d` again.
 
 ## 5. Check
 
