@@ -64,6 +64,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/change-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change PIN with the current PIN
+         * @description Updates the transaction PIN after checking the current one (shares the 5-attempt PIN lockout with payments). Sends a PIN-changed security email with a one-time sign-out-everywhere link.
+         */
+        put: operations["changeWithCurrentPin"];
+        /**
+         * Start forgot-PIN recovery
+         * @description Sends an OTP to the authenticated user's email and returns the flow ID and which second factor (PASSWORD or GOOGLE) is required after the code. Completing recovery also clears a PIN lockout.
+         */
+        post: operations["initiatePinChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/pin": {
         parameters: {
             query?: never;
@@ -380,7 +404,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/change-pin": {
+    "/api/v1/change-pin/{flowId}/reauth": {
         parameters: {
             query?: never;
             header?: never;
@@ -390,10 +414,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Initiate PIN change
-         * @description Starts the PIN change process by sending an OTP to the authenticated user's email. Returns a Flow ID.
+         * Re-authenticate for forgot-PIN
+         * @description Checks the account password (for password accounts) or the one-time Google re-auth code (for Google accounts) after the email OTP was verified.
          */
-        post: operations["initiatePinChange"];
+        post: operations["reauthenticate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/change-pin/{flowId}/reauth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare Google re-authentication for forgot-PIN
+         * @description Sets a short-lived HttpOnly cookie naming this flow before the browser navigates to /oauth2/authorization/google, so the OAuth callback returns to /settings/pin with a one-time proof.
+         */
+        post: operations["prepareGoogleReauth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -410,8 +454,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Complete PIN change
-         * @description Updates the user's PIN after successful OTP verification. Requires the new PIN and its confirmation.
+         * Complete forgot-PIN recovery
+         * @description Sets the new PIN after both the email OTP and password/Google re-authentication succeeded, clears any PIN lockout, and sends a PIN-changed email with a sign-out-everywhere link.
          */
         post: operations["changePin"];
         delete?: never;
@@ -430,8 +474,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Verify OTP
-         * @description Verifies the One-Time Password (OTP) sent to the user's email for a specific flow.
+         * Verify recovery OTP
+         * @description Verifies the 6-digit code sent to the user's email; the flow then requires password or Google re-authentication.
          */
         post: operations["verifyOtp_1"];
         delete?: never;
@@ -1240,6 +1284,15 @@ export interface components {
         FullNameRequest: {
             fullName: string;
         };
+        DirectChangePinRequest: {
+            currentPin: string;
+            newPin: string;
+            reEnterNewPin: string;
+        };
+        SuccessResponseVoid: {
+            success?: boolean;
+            data?: unknown;
+        };
         SetPinRequest: {
             pin: string;
         };
@@ -1435,13 +1488,26 @@ export interface components {
             reviewedAt?: string;
             rejectionReason?: string;
         };
+        ApiResponseDataChangePinStartResponse: {
+            /** Format: date-time */
+            timestamp?: string;
+            /** Format: int32 */
+            status?: number;
+            message?: string;
+            data?: components["schemas"]["ChangePinStartResponse"];
+        };
+        ChangePinStartResponse: {
+            flowId?: string;
+            /** @enum {string} */
+            reauth?: "PASSWORD" | "GOOGLE";
+        };
+        ChangePinReauthRequest: {
+            password?: string;
+            oauthCode?: string;
+        };
         ChangePinRequest: {
             newPin: string;
             reEnterNewPin: string;
-        };
-        SuccessResponseVoid: {
-            success?: boolean;
-            data?: unknown;
         };
         CardRequest: {
             /** @enum {string} */
@@ -2046,6 +2112,95 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+        };
+    };
+    changeWithCurrentPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectChangePinRequest"];
+            };
+        };
+        responses: {
+            /** @description PIN updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description PIN not 6 digits (VALIDATION_FAILED), mismatch (PIN_MISMATCH), or same as current (PIN_UNCHANGED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Wrong current PIN (INVALID_PIN) or no PIN set yet (PIN_NOT_SET) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Too many wrong PINs (PIN_LOCKED), with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+        };
+    };
+    initiatePinChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OTP sent and recovery flow started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataChangePinStartResponse"];
+                };
+            };
+            /** @description No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataChangePinStartResponse"];
+                };
+            };
+            /** @description Code requested within the last minute (OTP_SEND_TOO_FREQUENT), with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataChangePinStartResponse"];
                 };
             };
         };
@@ -3036,31 +3191,131 @@ export interface operations {
             };
         };
     };
-    initiatePinChange: {
+    reauthenticate: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                flowId: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePinReauthRequest"];
+            };
+        };
         responses: {
-            /** @description OTP sent and flow initiated successfully */
+            /** @description Identity re-verified; ready to set a new PIN */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataString"];
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
-            /** @description Unauthorized - User session not found */
-            401: {
+            /** @description Missing or malformed credential (VALIDATION_FAILED) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataString"];
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description No such flow for this user (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description OTP not verified yet or already re-authenticated (INVALID_STEP) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Flow expired (FLOW_EXPIRED) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Too many password attempts (LOGIN_LOCKED or LOGIN_RATE_LIMITED), with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+        };
+    };
+    prepareGoogleReauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ready to navigate to /oauth2/authorization/google */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description No such flow for this user (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Not a Google account or wrong step (INVALID_STEP) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                };
+            };
+            /** @description Flow expired (FLOW_EXPIRED) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
         };
@@ -3070,7 +3325,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Unique identifier for the PIN change process */
+                /** @description Unique identifier for the PIN recovery process */
                 flowId: string;
             };
             cookie?: never;
@@ -3081,7 +3336,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description PIN updated successfully */
+            /** @description PIN updated and any PIN lockout cleared */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3090,7 +3345,7 @@ export interface operations {
                     "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
-            /** @description PINs do not match or invalid format */
+            /** @description PINs do not match (PIN_MISMATCH), same as current (PIN_UNCHANGED), or invalid format (VALIDATION_FAILED) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3099,7 +3354,7 @@ export interface operations {
                     "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
-            /** @description No such flow for this user */
+            /** @description No such flow for this user (NOT_FOUND) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3108,7 +3363,7 @@ export interface operations {
                     "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
-            /** @description Code not verified yet (INVALID_STEP) */
+            /** @description OTP or re-authentication not completed yet (INVALID_STEP) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3133,7 +3388,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Unique identifier for the PIN change process */
+                /** @description Unique identifier for the PIN recovery process */
                 flowId: string;
             };
             cookie?: never;
@@ -3162,7 +3417,7 @@ export interface operations {
                     "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
-            /** @description No such flow for this user (FLOW_NOT_FOUND) */
+            /** @description No such flow for this user (NOT_FOUND) */
             404: {
                 headers: {
                     [name: string]: unknown;
