@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 import { Alert } from './Alert'
+import { Button } from './Button'
 import { Dialog } from './Dialog'
 import { formatMoney } from './formatMoney'
 import { PinInput } from './PinInput'
@@ -66,4 +67,30 @@ test('PIN input fills in order, deletes back and takes a paste', () => {
   expect(screen.getByRole('status').textContent).toBe('7')
   fireEvent.paste(boxes[0]!, { clipboardData: { getData: () => '12 34-56' } })
   expect(screen.getByRole('status').textContent).toBe('123456')
+})
+
+test('loading button keeps keyboard focus while blocking clicks and form submission', () => {
+  const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+  const onClick = vi.fn()
+  function Demo() {
+    const [loading, setLoading] = useState(false)
+    return (
+      <form onSubmit={onSubmit}>
+        <Button type="submit" loading={loading} onClick={() => { onClick(); setLoading(true) }}>Send</Button>
+      </form>
+    )
+  }
+  render(<Demo />)
+  const btn = screen.getByRole('button', { name: 'Send' })
+  btn.focus()
+  expect(btn).toHaveFocus()
+  fireEvent.click(btn)
+  expect(onClick).toHaveBeenCalledTimes(1)
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  expect(btn).toHaveFocus() // native disabled would have dropped focus to <body>
+  expect(btn).toHaveAttribute('aria-disabled', 'true')
+  expect(btn).toHaveAttribute('aria-busy', 'true')
+  fireEvent.click(btn)
+  expect(onClick).toHaveBeenCalledTimes(1)
+  expect(onSubmit).toHaveBeenCalledTimes(1)
 })

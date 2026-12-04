@@ -13,13 +13,13 @@
 .btn-sm { min-height: 2.25rem; padding: 0 var(--space-4); font-size: var(--text-sm); border-radius: var(--radius-sm); }
 .btn-block { width: 100%; }
 .btn-primary { background: var(--primary); color: var(--text-on-primary); }
-.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-primary:hover:not(:disabled):not([aria-disabled='true']) { background: var(--primary-hover); }
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
-.btn-secondary:hover:not(:disabled) { background: var(--surface-sunken); }
+.btn-secondary:hover:not(:disabled):not([aria-disabled='true']) { background: var(--surface-sunken); }
 .btn-ghost { background: transparent; color: var(--primary); }
-.btn-ghost:hover:not(:disabled) { background: var(--primary-soft); }
+.btn-ghost:hover:not(:disabled):not([aria-disabled='true']) { background: var(--primary-soft); }
 .btn-danger { background: var(--danger); color: var(--text-on-danger); }
-.btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+.btn-danger:hover:not(:disabled):not([aria-disabled='true']) { filter: brightness(1.08); }
 
 .spinner {
   width: 1em; height: 1em; border-radius: 50%;
