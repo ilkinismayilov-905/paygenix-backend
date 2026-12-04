@@ -142,7 +142,7 @@ class FlowBindingTest extends IntegrationTest {
         return changePinRepository.save(OnboardingChangePin.builder()
                 .id(UUID.randomUUID().toString())
                 .email(owner.getEmail())
-                .step(OnboardingChangePin.Step.OTP_VERIFIED)
+                .step(OnboardingChangePin.Step.REAUTHENTICATED)
                 .build());
     }
 

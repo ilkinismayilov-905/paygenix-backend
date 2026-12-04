@@ -21,9 +21,6 @@
     "name" : "Profile Management",
     "description" : "APIs for updating user profiles and profile pictures"
   }, {
-    "name" : "PIN Management",
-    "description" : "APIs for secure PIN change workflow including OTP verification"
-  }, {
     "name" : "Stories",
     "description" : "Promo stories on the dashboard"
   }, {
@@ -68,6 +65,9 @@
   }, {
     "name" : "Transaction Management",
     "description" : "APIs for viewing and filtering financial transaction history"
+  }, {
+    "name" : "PIN Management",
+    "description" : "Change PIN with the current PIN, or recover a forgotten PIN with email OTP and re-authentication"
   } ],
   "paths" : {
     "/api/v1/onboarding/{flowId}/username" : {
@@ -243,6 +243,110 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/change-pin" : {
+      "put" : {
+        "tags" : [ "PIN Management" ],
+        "summary" : "Change PIN with the current PIN",
+        "description" : "Updates the transaction PIN after checking the current one (shares the 5-attempt PIN lockout with payments). Sends a PIN-changed security email with a one-time sign-out-everywhere link.",
+        "operationId" : "changeWithCurrentPin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DirectChangePinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "PIN updated",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "PIN not 6 digits (VALIDATION_FAILED), mismatch (PIN_MISMATCH), or same as current (PIN_UNCHANGED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Wrong current PIN (INVALID_PIN) or no PIN set yet (PIN_NOT_SET)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many wrong PINs (PIN_LOCKED), with Retry-After",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      },
+      "post" : {
+        "tags" : [ "PIN Management" ],
+        "summary" : "Start forgot-PIN recovery",
+        "description" : "Sends an OTP to the authenticated user's email and returns the flow ID and which second factor (PASSWORD or GOOGLE) is required after the code. Completing recovery also clears a PIN lockout.",
+        "operationId" : "initiatePinChange",
+        "responses" : {
+          "200" : {
+            "description" : "OTP sent and recovery flow started",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataChangePinStartResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataChangePinStartResponse"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Code requested within the last minute (OTP_SEND_TOO_FREQUENT), with Retry-After",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataChangePinStartResponse"
                 }
               }
             }
@@ -1472,49 +1576,15 @@
         } ]
       }
     },
-    "/api/v1/change-pin" : {
+    "/api/v1/change-pin/{flowId}/reauth" : {
       "post" : {
         "tags" : [ "PIN Management" ],
-        "summary" : "Initiate PIN change",
-        "description" : "Starts the PIN change process by sending an OTP to the authenticated user's email. Returns a Flow ID.",
-        "operationId" : "initiatePinChange",
-        "responses" : {
-          "200" : {
-            "description" : "OTP sent and flow initiated successfully",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataString"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Unauthorized - User session not found",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataString"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ]
-      }
-    },
-    "/api/v1/change-pin/{flowId}/pin" : {
-      "post" : {
-        "tags" : [ "PIN Management" ],
-        "summary" : "Complete PIN change",
-        "description" : "Updates the user's PIN after successful OTP verification. Requires the new PIN and its confirmation.",
-        "operationId" : "changePin",
+        "summary" : "Re-authenticate for forgot-PIN",
+        "description" : "Checks the account password (for password accounts) or the one-time Google re-auth code (for Google accounts) after the email OTP was verified.",
+        "operationId" : "reauthenticate",
         "parameters" : [ {
           "name" : "flowId",
           "in" : "path",
-          "description" : "Unique identifier for the PIN change process",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -1524,7 +1594,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ChangePinRequest"
+                "$ref" : "#/components/schemas/ChangePinReauthRequest"
               }
             }
           },
@@ -1532,7 +1602,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "PIN updated successfully",
+            "description" : "Identity re-verified; ready to set a new PIN",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1542,7 +1612,27 @@
             }
           },
           "400" : {
-            "description" : "PINs do not match or invalid format",
+            "description" : "Missing or malformed credential (VALIDATION_FAILED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such flow for this user (NOT_FOUND)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1552,7 +1642,7 @@
             }
           },
           "409" : {
-            "description" : "Code not verified yet (INVALID_STEP)",
+            "description" : "OTP not verified yet or already re-authenticated (INVALID_STEP)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1571,8 +1661,151 @@
               }
             }
           },
+          "429" : {
+            "description" : "Too many password attempts (LOGIN_LOCKED or LOGIN_RATE_LIMITED), with Retry-After",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/change-pin/{flowId}/reauth/google" : {
+      "post" : {
+        "tags" : [ "PIN Management" ],
+        "summary" : "Prepare Google re-authentication for forgot-PIN",
+        "description" : "Sets a short-lived HttpOnly cookie naming this flow before the browser navigates to /oauth2/authorization/google, so the OAuth callback returns to /settings/pin with a one-time proof.",
+        "operationId" : "prepareGoogleReauth",
+        "parameters" : [ {
+          "name" : "flowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Ready to navigate to /oauth2/authorization/google",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
           "404" : {
-            "description" : "No such flow for this user",
+            "description" : "No such flow for this user (NOT_FOUND)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Not a Google account or wrong step (INVALID_STEP)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "410" : {
+            "description" : "Flow expired (FLOW_EXPIRED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/change-pin/{flowId}/pin" : {
+      "post" : {
+        "tags" : [ "PIN Management" ],
+        "summary" : "Complete forgot-PIN recovery",
+        "description" : "Sets the new PIN after both the email OTP and password/Google re-authentication succeeded, clears any PIN lockout, and sends a PIN-changed email with a sign-out-everywhere link.",
+        "operationId" : "changePin",
+        "parameters" : [ {
+          "name" : "flowId",
+          "in" : "path",
+          "description" : "Unique identifier for the PIN recovery process",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "PIN updated and any PIN lockout cleared",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "PINs do not match (PIN_MISMATCH), same as current (PIN_UNCHANGED), or invalid format (VALIDATION_FAILED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such flow for this user (NOT_FOUND)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "OTP or re-authentication not completed yet (INVALID_STEP)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuccessResponseVoid"
+                }
+              }
+            }
+          },
+          "410" : {
+            "description" : "Flow expired (FLOW_EXPIRED)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1590,13 +1823,13 @@
     "/api/v1/change-pin/{flowId}/otp" : {
       "post" : {
         "tags" : [ "PIN Management" ],
-        "summary" : "Verify OTP",
-        "description" : "Verifies the One-Time Password (OTP) sent to the user's email for a specific flow.",
+        "summary" : "Verify recovery OTP",
+        "description" : "Verifies the 6-digit code sent to the user's email; the flow then requires password or Google re-authentication.",
         "operationId" : "verifyOtp_1",
         "parameters" : [ {
           "name" : "flowId",
           "in" : "path",
-          "description" : "Unique identifier for the PIN change process",
+          "description" : "Unique identifier for the PIN recovery process",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -1634,7 +1867,7 @@
             }
           },
           "404" : {
-            "description" : "No such flow for this user (FLOW_NOT_FOUND)",
+            "description" : "No such flow for this user (NOT_FOUND)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -3461,6 +3694,36 @@
         },
         "required" : [ "fullName" ]
       },
+      "DirectChangePinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPin" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{6}"
+          },
+          "newPin" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{6}"
+          },
+          "reEnterNewPin" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{6}"
+          }
+        },
+        "required" : [ "currentPin", "newPin", "reEnterNewPin" ]
+      },
+      "SuccessResponseVoid" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : { }
+        }
+      },
       "SetPinRequest" : {
         "type" : "object",
         "properties" : {
@@ -3937,6 +4200,52 @@
           }
         }
       },
+      "ApiResponseDataChangePinStartResponse" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ChangePinStartResponse"
+          }
+        }
+      },
+      "ChangePinStartResponse" : {
+        "type" : "object",
+        "properties" : {
+          "flowId" : {
+            "type" : "string"
+          },
+          "reauth" : {
+            "type" : "string",
+            "enum" : [ "PASSWORD", "GOOGLE" ]
+          }
+        }
+      },
+      "ChangePinReauthRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 0
+          },
+          "oauthCode" : {
+            "type" : "string",
+            "maxLength" : 512,
+            "minLength" : 0
+          }
+        }
+      },
       "ChangePinRequest" : {
         "type" : "object",
         "properties" : {
@@ -3952,15 +4261,6 @@
           }
         },
         "required" : [ "newPin", "reEnterNewPin" ]
-      },
-      "SuccessResponseVoid" : {
-        "type" : "object",
-        "properties" : {
-          "success" : {
-            "type" : "boolean"
-          },
-          "data" : { }
-        }
       },
       "CardRequest" : {
         "type" : "object",
