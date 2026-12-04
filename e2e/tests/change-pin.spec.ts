@@ -69,7 +69,8 @@ test('forgot PIN recovers with emailed code and password and clears a PIN lockou
     const confirmed = page.waitForResponse((r) => r.url().endsWith('/api/v1/payment/confirm'))
     await page.getByRole('button', { name: 'Pay' }).click()
     await confirmed
-    await expect(page.getByLabel('Digit 1 of 6')).toHaveValue('')
+    // Only INVALID_PIN (attempts 1–4) clears the input; the 5th answers PIN_LOCKED.
+    if (i < 4) await expect(page.getByLabel('Digit 1 of 6')).toHaveValue('')
   }
   await expect(page.getByText(/Too many wrong PINs/)).toBeVisible()
 
@@ -94,6 +95,7 @@ test('forgot PIN recovers with emailed code and password and clears a PIN lockou
   await page.getByLabel('Phone number').fill('050 765 43 21')
   await page.getByLabel('Amount').fill('1')
   await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Confirm payment' })).toBeVisible()
   await enterPin(page, recoveredPin)
   await page.getByRole('button', { name: 'Pay' }).click()
   await expect(page.getByRole('heading', { name: 'Payment made' })).toBeVisible()
