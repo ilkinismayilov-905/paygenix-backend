@@ -63,4 +63,15 @@ public class EmailService {
                         + "\nOpen Paygenix and send a new photo of your document.");
         mailSender.send(message);
     }
+
+    // Sent after any PIN change (T-139) with a one-time link that signs out every device without signing in.
+    public void sendPinChanged(String to, String signOutAllUrl) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(to);
+        message.setSubject("Paygenix – your PIN was changed");
+        message.setText("The transaction PIN of your Paygenix account was changed.\n"
+                + "If this was not you, sign out every device right away:\n"
+                + signOutAllUrl);
+        mailSender.send(message);
+    }
 }

@@ -102,6 +102,8 @@ public class SecurityConfig {
                         ).permitAll()
                         // sign-up shows them before the account exists (T-110)
                         .requestMatchers(HttpMethod.GET, "/api/v1/legal/terms", "/api/v1/legal/privacy").permitAll()
+                        // one-time link in the PIN-changed email works without signing in (T-139)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/sessions/revoke-by-token").permitAll()
                         .requestMatchers("/api/v1/onboarding/**").hasAuthority("onboarding")
                         .requestMatchers("/api/v1/**").hasAnyRole("USER_ROLE", "ADMIN_ROLE")
                         .anyRequest().authenticated()
