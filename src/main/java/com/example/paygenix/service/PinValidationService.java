@@ -67,4 +67,9 @@ public class PinValidationService {
             redis.delete(key);
         }
     }
+
+    /** Clears the wrong-PIN counter after identity is re-established in the forgot-PIN flow (T-139). */
+    public void clearLock(Long userId) {
+        redis.delete(KEY_PREFIX + userId);
+    }
 }

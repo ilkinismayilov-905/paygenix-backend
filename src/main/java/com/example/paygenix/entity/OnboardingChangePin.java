@@ -42,6 +42,7 @@ public class OnboardingChangePin {
     public enum Step {
         OTP_SENT,
         OTP_VERIFIED,
+        REAUTHENTICATED,
         COMPLETED
     }
 }

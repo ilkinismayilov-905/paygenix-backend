@@ -1,21 +1,28 @@
 package com.example.paygenix.service;
 
+import com.example.paygenix.dto.request.ChangePinReauthRequest;
+import com.example.paygenix.dto.response.ChangePinStartResponse;
 import com.example.paygenix.entity.OnboardingChangePin;
-import com.example.paygenix.entity.OnboardingFlow;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.exceptions.NotFoundException;
+import com.example.paygenix.exceptions.PinRejectedException;
 import com.example.paygenix.repository.OnboardingChangePinRepository;
 import com.example.paygenix.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -25,9 +32,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OnboardingChangePinService {
 
-    private static final Duration OTP_TTL = Duration.ofSeconds(300);          // 5 dəqiqə
-    private static final Duration FLOW_TTL = Duration.ofMinutes(15);
-    private static final Duration SEND_COOLDOWN = Duration.ofSeconds(60);     // 60 saniyə
+    private static final Duration OTP_TTL = Duration.ofSeconds(300);
+    public static final Duration FLOW_TTL = Duration.ofMinutes(15);
+    private static final Duration SEND_COOLDOWN = Duration.ofSeconds(60);
     private static final int MAX_VERIFY_ATTEMPTS = 5;
 
     private static final String KEY_SEND_LOCK_PREFIX = "otp:send:";
@@ -35,36 +42,61 @@ public class OnboardingChangePinService {
 
     private final UserRepository userRepo;
     private final PasswordEncoder encoder;
-    private final JwtService jwtService;
     private final EmailService emailService;
     private final OnboardingChangePinRepository changePinRepository;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final PinValidationService pinValidationService;
+    private final LoginAttemptService loginAttemptService;
+    private final OAuthCodeService oAuthCodeService;
+    private final SessionService sessionService;
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
+    // T-139: normal PIN change proves knowledge of the current PIN (sharing the payment attempt lockout).
+    @Transactional
+    public void changeWithCurrentPin(Long userId, String currentPin, String newPin, String reEnterNewPin) {
+        pinValidationService.validatePin(userId, currentPin);
+        validateNewPinPair(newPin, reEnterNewPin);
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        if (encoder.matches(newPin, user.getPinHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PIN_UNCHANGED", "The new PIN must differ from the current one");
+        }
+        user.setPinHash(encoder.encode(newPin));
+        userRepo.save(user);
+        log.info("PIN changed with current PIN for user {}", userId);
+        notifyPinChangedAfterCommit(user.getId(), user.getEmail());
+    }
 
     @Transactional
-    public String submitEmail(String email) {
-
-        if (!userRepo.existsByEmail(email)) {
-            throw new NotFoundException("User not found");
+    public ChangePinStartResponse startRecovery(Long userId) {
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.getPinHash() == null) {
+            throw PinRejectedException.notSet();
         }
 
-        enforceSendCoolDown(email);
+        enforceSendCoolDown(user.getEmail());
 
         String otp = OtpGenerator.newOtp();
         OnboardingChangePin flow = OnboardingChangePin.builder()
                 .id(UUID.randomUUID().toString())
-                .email(email)
+                .email(user.getEmail())
                 .step(OnboardingChangePin.Step.OTP_SENT)
                 .otpHash(encoder.encode(otp))
                 .otpExpiresAt(Instant.now().plus(OTP_TTL))
                 .build();
 
         changePinRepository.save(flow);
-
         initAttempts(flow.getId());
 
-        emailService.sendOtp(email, otp);
-        log.info("Email sent");
-        return flow.getId();
+        emailService.sendOtp(user.getEmail(), otp);
+        log.info("PIN recovery code sent for user {}", userId);
+        ChangePinStartResponse.Reauth reauth = user.getProvider() == User.AuthProvider.GOOGLE
+                ? ChangePinStartResponse.Reauth.GOOGLE
+                : ChangePinStartResponse.Reauth.PASSWORD;
+        return new ChangePinStartResponse(flow.getId(), reauth);
     }
 
     @Transactional
@@ -94,31 +126,101 @@ public class OnboardingChangePinService {
         log.info("OTP VERIFIED");
     }
 
+    @Transactional(readOnly = true)
+    public void requireGoogleReauthReady(String flowId, Long userId) {
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        getFlow(flowId, user.getEmail(), OnboardingChangePin.Step.OTP_VERIFIED);
+        if (user.getProvider() != User.AuthProvider.GOOGLE) {
+            throw ApiException.invalidStep();
+        }
+    }
+
+    // T-139: after the email code, forgot-PIN requires the account password (counted under LoginAttemptService)
+    // or a fresh Google OIDC re-authentication bound to this user and flow.
+    @Transactional
+    public void reauthenticate(String flowId, Long userId, ChangePinReauthRequest request, String clientIp) {
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        OnboardingChangePin flow = getFlow(flowId, user.getEmail(), OnboardingChangePin.Step.OTP_VERIFIED);
+
+        if (user.getProvider() == User.AuthProvider.GOOGLE) {
+            if (request.oauthCode() == null || request.oauthCode().isBlank()) {
+                throw ApiException.validation("Google verification code is required");
+            }
+            if (!oAuthCodeService.redeemPinReauth(request.oauthCode(), user.getId(), flow.getId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "INVALID_REAUTH",
+                        "Google verification expired or did not match this account");
+            }
+        } else {
+            String password = request.password();
+            if (password == null || password.isBlank()
+                    || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+                throw ApiException.validation("Password must be 1 to 72 bytes");
+            }
+            loginAttemptService.countAttempt(user.getEmail(), clientIp);
+            if (user.getPasswordHash() == null || !encoder.matches(password, user.getPasswordHash())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "INVALID_PASSWORD", "Password is incorrect");
+            }
+            loginAttemptService.succeeded(user.getEmail(), clientIp);
+        }
+
+        flow.setStep(OnboardingChangePin.Step.REAUTHENTICATED);
+        log.info("PIN recovery re-authenticated for user {}", userId);
+    }
+
     @Transactional
     public void changePin(String flowId, String callerEmail, String newPin, String reEnterNewPin) {
-        OnboardingChangePin flow = getFlow(flowId, callerEmail, OnboardingChangePin.Step.OTP_VERIFIED);
+        OnboardingChangePin flow = getFlow(flowId, callerEmail, OnboardingChangePin.Step.REAUTHENTICATED);
 
-        User user = userRepo.findByEmail(flow.getEmail())
+        User found = userRepo.findByEmail(flow.getEmail())
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        User user = userRepo.findByIdForUpdate(found.getId())
                 .orElseThrow(() -> new NotFoundException("User not found"));
 
-        if (newPin == null || reEnterNewPin == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Both PIN fields are required");
-        }
+        validateNewPinPair(newPin, reEnterNewPin);
 
-        // mismatch first, so a wrong pair never reveals whether one of them is the current PIN (T-140)
-        if (!newPin.equals(reEnterNewPin)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "PIN_MISMATCH", "The two PINs do not match");
-        }
-
-        if (encoder.matches(newPin, user.getPinHash())) {
+        if (user.getPinHash() != null && encoder.matches(newPin, user.getPinHash())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "PIN_UNCHANGED", "The new PIN must differ from the current one");
         }
 
         user.setPinHash(encoder.encode(newPin));
         userRepo.save(user);
+        pinValidationService.clearLock(user.getId());
 
         flow.setStep(OnboardingChangePin.Step.COMPLETED);
-        log.info("PIN CHANGED");
+        log.info("PIN recovered for user {}", user.getId());
+        notifyPinChangedAfterCommit(user.getId(), user.getEmail());
+    }
+
+    private static void validateNewPinPair(String newPin, String reEnterNewPin) {
+        if (newPin == null || reEnterNewPin == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Both PIN fields are required");
+        }
+        // mismatch first, so a wrong pair never reveals whether one of them is the current PIN (T-140)
+        if (!newPin.equals(reEnterNewPin)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PIN_MISMATCH", "The two PINs do not match");
+        }
+    }
+
+    private void notifyPinChangedAfterCommit(Long userId, String email) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    String token = sessionService.issueSignOutAllToken(userId);
+                    String url = UriComponentsBuilder.fromUriString(frontendUrl)
+                            .path("/security/sign-out")
+                            .queryParam("token", token)
+                            .build().toUriString();
+                    emailService.sendPinChanged(email, url);
+                } catch (RuntimeException e) {
+                    // class name only: mail exception messages can carry the recipient address
+                    log.warn("Could not send PIN-changed alert for user {}: {}",
+                            userId, e.getClass().getSimpleName());
+                }
+            }
+        });
     }
 
     // SEC-20: only the user who started the flow may continue it, and only for FLOW_TTL
@@ -144,7 +246,6 @@ public class OnboardingChangePinService {
         if (ok == null || !ok) {
             throw ApiException.otpSendTooFrequent(SEND_COOLDOWN);
         }
-
     }
 
     private void initAttempts(String flowId) {
@@ -172,7 +273,6 @@ public class OnboardingChangePinService {
         }
 
         return val.intValue();
-
     }
 
     private void clearAttempts(String flowId) {
@@ -182,5 +282,4 @@ public class OnboardingChangePinService {
     private String normalizeEmail(String email) {
         return email == null ? "" : User.normalizeEmail(email);
     }
-
 }

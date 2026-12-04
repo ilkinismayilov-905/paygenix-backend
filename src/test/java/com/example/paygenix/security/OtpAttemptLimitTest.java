@@ -63,7 +63,7 @@ class OtpAttemptLimitTest extends IntegrationTest {
         OnboardingChangePin flow = changePinRepository.save(OnboardingChangePin.builder()
                 .id(UUID.randomUUID().toString())
                 .email(owner.getEmail())
-                .step(OnboardingChangePin.Step.OTP_VERIFIED)
+                .step(OnboardingChangePin.Step.REAUTHENTICATED)
                 .build());
 
         mockMvc.perform(post("/api/v1/change-pin/" + flow.getId() + "/pin").header("Authorization", bearer(owner))
