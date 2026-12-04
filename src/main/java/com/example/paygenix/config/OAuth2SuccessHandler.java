@@ -53,17 +53,19 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             Optional<OnboardingChangePin> active = changePinRepository.findById(flowId)
                     .filter(f -> f.getStep() == OnboardingChangePin.Step.OTP_VERIFIED
                             && f.getCreatedAt().plus(OnboardingChangePinService.FLOW_TTL).isAfter(Instant.now()));
-            if (active.isPresent()) {
-                UriComponentsBuilder pinUrl = UriComponentsBuilder.fromUriString(frontendUrl).path("/settings/pin")
-                        .queryParam("flow", flowId);
-                if (active.get().getEmail().equalsIgnoreCase(user.getEmail())) {
-                    pinUrl.queryParam("code", oAuthCodeService.issuePinReauth(user.getId(), flowId));
-                } else {
-                    pinUrl.queryParam("error", "wrong_google_account");
-                }
-                getRedirectStrategy().sendRedirect(request, response, pinUrl.build().toUriString());
-                return;
+            UriComponentsBuilder pinUrl = UriComponentsBuilder.fromUriString(frontendUrl).path("/settings/pin")
+                    .queryParam("flow", flowId);
+            // Never fall through to /oauth2/callback while pg_pin_flow is set, even if the flow expired,
+            // so a mistyped Google account cannot replace the caller's signed-in session.
+            if (active.isEmpty()) {
+                pinUrl.queryParam("error", "flow_expired");
+            } else if (active.get().getEmail().equalsIgnoreCase(user.getEmail())) {
+                pinUrl.queryParam("code", oAuthCodeService.issuePinReauth(user.getId(), flowId));
+            } else {
+                pinUrl.queryParam("error", "wrong_google_account");
             }
+            getRedirectStrategy().sendRedirect(request, response, pinUrl.build().toUriString());
+            return;
         }
 
         String targetUrl = UriComponentsBuilder.fromUriString(frontendUrl).path("/oauth2/callback")

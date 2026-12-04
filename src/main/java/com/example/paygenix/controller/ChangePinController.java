@@ -22,7 +22,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -95,10 +94,10 @@ public class ChangePinController {
             @Parameter(description = "Unique identifier for the PIN recovery process")
             @PathVariable String flowId,
             @Valid @RequestBody OtpRequest request,
-            Authentication authentication
+            @AuthenticationPrincipal User user
     ) {
         log.info("Verifying OTP for flow ID: {}", flowId);
-        service.verifyOtp(flowId, authentication.getName(), request.otp());
+        service.verifyOtp(flowId, user.getEmail(), request.otp());
         return ResponseEntity.ok(SuccessResponse.empty());
     }
 
@@ -166,10 +165,10 @@ public class ChangePinController {
             @Parameter(description = "Unique identifier for the PIN recovery process")
             @PathVariable String flowId,
             @Valid @RequestBody ChangePinRequest request,
-            Authentication authentication
+            @AuthenticationPrincipal User user
     ) {
         log.info("Updating PIN for flow ID: {}", flowId);
-        service.changePin(flowId, authentication.getName(), request.newPin(), request.reEnterNewPin());
+        service.changePin(flowId, user.getEmail(), request.newPin(), request.reEnterNewPin());
         return ResponseEntity.ok(SuccessResponse.empty());
     }
 }

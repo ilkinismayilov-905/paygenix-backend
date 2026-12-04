@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router'
 import { z } from 'zod'
@@ -36,7 +36,9 @@ const RESTART = new Set(['FLOW_EXPIRED', 'NOT_FOUND', 'TOO_MANY_ATTEMPTS', 'INVA
 
 const oauthErrors: Record<string, MessageKey> = {
   wrong_google_account: 'changePin.wrongGoogle',
+  account_exists: 'changePin.wrongGoogle',
   account_locked: 'oauth.accountLocked',
+  flow_expired: 'changePin.expired',
 }
 
 // React StrictMode runs effects twice in development; share one redemption per one-time Google re-auth code.
@@ -49,7 +51,7 @@ function redeemGoogleOnce(flowId: string, oauthCode: string) {
     pending = call(() => api.POST('/api/v1/change-pin/{flowId}/reauth', {
       params: { path: { flowId } },
       body: { oauthCode },
-    }))
+    })).finally(() => { setTimeout(() => googleRedemptions.delete(key), 1000) })
     googleRedemptions.set(key, pending)
   }
   return pending
@@ -113,6 +115,7 @@ export default function ChangePin() {
 
   const [step, setStep] = useState<Step>(() => {
     if (returnedFlow && returnedCode) return 'googleRedeeming'
+    if (returnedFlow && returnedError === 'flow_expired') return 'forgotStart'
     if (returnedFlow && returnedError) return 'google'
     return 'current'
   })
@@ -129,13 +132,18 @@ export default function ChangePin() {
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => { el?.focus() }, [])
   const path = { path: { flowId } }
 
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
   useEffect(() => {
     if (!returnedFlow || (!returnedCode && !returnedError)) return
     setSearchParams({}, { replace: true })
     if (!returnedCode) return
-    const run = { stopped: false }
     void redeemGoogleOnce(returnedFlow, returnedCode).then((r) => {
-      if (run.stopped) return
+      if (!mounted.current) return
       if (!r.error) {
         setError(null)
         setStep('recoverPin')
@@ -144,7 +152,6 @@ export default function ChangePin() {
         setStep(r.code && RESTART.has(r.code) ? 'forgotStart' : 'google')
       }
     })
-    return () => { run.stopped = true }
   }, [returnedFlow, returnedCode, returnedError, setSearchParams])
 
   const sendCode = async () => {

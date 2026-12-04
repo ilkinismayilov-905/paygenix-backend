@@ -29,6 +29,8 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Duration;
@@ -37,6 +39,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
@@ -233,6 +236,31 @@ class ChangePinTest extends IntegrationTest {
         oAuth2SuccessHandler.onAuthenticationSuccess(wrongReq, wrongRes, new TestingAuthenticationToken(wrongOidc, null));
         assertThat(wrongRes.getRedirectedUrl())
                 .isEqualTo("http://localhost:3000/settings/pin?flow=" + flowId + "&error=wrong_google_account");
+
+        // an expired or missing flow never falls back to /oauth2/callback (which would replace the signed-in session)
+        String missingFlowId = UUID.randomUUID().toString();
+        MockHttpServletRequest expiredReq = new MockHttpServletRequest();
+        expiredReq.setCookies(new Cookie(PinReauthCookie.NAME, missingFlowId));
+        MockHttpServletResponse expiredRes = new MockHttpServletResponse();
+        oAuth2SuccessHandler.onAuthenticationSuccess(expiredReq, expiredRes, new TestingAuthenticationToken(wrongOidc, null));
+        assertThat(expiredRes.getRedirectedUrl())
+                .isEqualTo("http://localhost:3000/settings/pin?flow=" + missingFlowId + "&error=flow_expired");
+
+        // an unregistered Google account during PIN re-auth is refused without creating a new user row
+        String brandNewSub = UUID.randomUUID().toString();
+        String brandNewEmail = brandNewSub + "@gmail.test";
+        MockHttpServletRequest oidcReq = new MockHttpServletRequest();
+        oidcReq.setCookies(new Cookie(PinReauthCookie.NAME, flowId));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(oidcReq));
+        try {
+            OAuth2AuthenticationException unknownGoogle = catchThrowableOfType(OAuth2AuthenticationException.class,
+                    () -> googleOidcUserService.findOrCreate(google(brandNewSub, brandNewEmail)));
+            assertThat(unknownGoogle).isNotNull();
+            assertThat(unknownGoogle.getError().getErrorCode()).isEqualTo(GoogleOidcUserService.WRONG_GOOGLE_ACCOUNT);
+            assertThat(userRepository.existsByEmail(brandNewEmail)).isFalse();
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
 
         // OAuth failure during reauth returns to /settings/pin with the error
         MockHttpServletRequest failReq = new MockHttpServletRequest();
