@@ -66,7 +66,10 @@ test('forgot PIN recovers with emailed code and password and clears a PIN lockou
   await expect(page.getByRole('heading', { name: 'Confirm payment' })).toBeVisible()
   for (let i = 0; i < 5; i++) {
     await enterPin(page, '000000')
+    const confirmed = page.waitForResponse((r) => r.url().endsWith('/api/v1/payment/confirm'))
     await page.getByRole('button', { name: 'Pay' }).click()
+    await confirmed
+    await expect(page.getByLabel('Digit 1 of 6')).toHaveValue('')
   }
   await expect(page.getByText(/Too many wrong PINs/)).toBeVisible()
 

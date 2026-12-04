@@ -3,6 +3,7 @@ package com.example.paygenix.service;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.enums.Role;
 import com.example.paygenix.repository.UserRepository;
+import com.example.paygenix.security.PinReauthCookie;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,6 +13,8 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.Locale;
 import java.util.Set;
@@ -30,8 +33,10 @@ public class GoogleOidcUserService extends OidcUserService {
     public static final String EMAIL_NOT_VERIFIED = "email_not_verified";
     public static final String ACCOUNT_EXISTS = "account_exists";
     public static final String ACCOUNT_LOCKED = "account_locked";
+    public static final String WRONG_GOOGLE_ACCOUNT = "wrong_google_account";
 
     private final UserRepository userRepository;
+    private final PinReauthCookie pinReauthCookie;
 
     @Override
     public OidcUser loadUser(OidcUserRequest userRequest) throws OAuth2AuthenticationException {
@@ -42,12 +47,23 @@ public class GoogleOidcUserService extends OidcUserService {
 
     public User findOrCreate(OidcUser oidcUser) {
         User user = userRepository.findByProviderAndProviderId(User.AuthProvider.GOOGLE, oidcUser.getSubject())
-                .orElseGet(() -> create(oidcUser));
+                .orElseGet(() -> {
+                    // During forgot-PIN Google re-auth (T-139), never register an unknown Google account.
+                    if (isPinReauthRequest()) {
+                        throw new OAuth2AuthenticationException(new OAuth2Error(WRONG_GOOGLE_ACCOUNT));
+                    }
+                    return create(oidcUser);
+                });
         // refuse before a one-time code is issued, so the frontend gets ?error=account_locked (T-102)
         if (!user.isAccountNonLocked()) {
             throw new OAuth2AuthenticationException(new OAuth2Error(ACCOUNT_LOCKED));
         }
         return user;
+    }
+
+    private boolean isPinReauthRequest() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
+                && pinReauthCookie.read(attrs.getRequest()).isPresent();
     }
 
     private User create(OidcUser oidcUser) {

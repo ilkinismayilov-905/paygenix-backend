@@ -11,7 +11,7 @@ const ok = (data: unknown) => json(200, { data })
 let direct: () => Response
 let start: () => Response
 let otp: () => Response
-let reauth: () => Response
+let reauth: () => Response | Promise<Response>
 let reauthGoogle: () => Response
 let pin: () => Response
 const calls: { method: string; path: string; body: unknown }[] = []
@@ -129,7 +129,11 @@ test('forgot PIN for Google account prepares cookie redirect and redeems returne
   expect(calls.at(-1)).toEqual({ method: 'POST', path: '/api/v1/change-pin/flow-g/reauth/google', body: null })
 })
 
-test('returning from Google with flow and code redeems proof and opens new PIN step', async () => {
+test('returning from Google with flow and code redeems proof after search-param cleanup', async () => {
+  reauth = async () => {
+    await new Promise((r) => setTimeout(r, 20))
+    return ok(null)
+  }
   open('/settings/pin?flow=flow-ret&code=one-time-google-code')
   expect(await screen.findByRole('heading', { name: 'Choose a new PIN' })).toBeInTheDocument()
   await enterPin('135790', 'Continue')
@@ -142,10 +146,15 @@ test('returning from Google with flow and code redeems proof and opens new PIN s
   ])
 })
 
-test('returning from Google with wrong_google_account shows error and lets user retry Google', async () => {
-  open('/settings/pin?flow=flow-wrong&error=wrong_google_account')
+test('returning from Google with wrong_google_account or flow_expired shows the right step', async () => {
+  const first = open('/settings/pin?flow=flow-wrong&error=wrong_google_account')
   expect(await screen.findByText('Sign in with the Google account of this Paygenix profile.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+  first.unmount()
+
+  open('/settings/pin?flow=flow-old&error=flow_expired')
+  expect(await screen.findByText(/has expired/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Recover your PIN' })).toHaveFocus()
 })
 
 test.each([

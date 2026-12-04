@@ -24,7 +24,7 @@ public class OAuth2FailureHandler extends SimpleUrlAuthenticationFailureHandler 
 
     private static final Set<String> KNOWN_ERRORS =
             Set.of(GoogleOidcUserService.EMAIL_NOT_VERIFIED, GoogleOidcUserService.ACCOUNT_EXISTS,
-                    GoogleOidcUserService.ACCOUNT_LOCKED);
+                    GoogleOidcUserService.ACCOUNT_LOCKED, GoogleOidcUserService.WRONG_GOOGLE_ACCOUNT);
 
     private final PinReauthCookie pinReauthCookie;
 
