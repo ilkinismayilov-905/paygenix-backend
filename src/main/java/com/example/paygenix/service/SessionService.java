@@ -4,6 +4,7 @@ import com.example.paygenix.dto.response.JwtTokenResponse;
 import com.example.paygenix.dto.response.SessionResponse;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.entity.UserSession;
+import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.exceptions.InvalidRefreshTokenException;
 import com.example.paygenix.exceptions.NotFoundException;
 import com.example.paygenix.mapper.UserMapper;
@@ -14,6 +15,8 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.stereotype.Service;
@@ -22,8 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -62,11 +67,15 @@ public class SessionService {
 
     // Ended rows are kept this long for incident review, then purged.
     static final Duration ENDED_SESSION_RETENTION = Duration.ofDays(30);
+    static final Duration SIGN_OUT_TOKEN_TTL = Duration.ofHours(24);
+    private static final String SIGN_OUT_TOKEN_PREFIX = "session:revoke-all:";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserSessionRepository sessions;
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final UserMapper mapper;
+    private final StringRedisTemplate redis;
 
     @Transactional
     public JwtTokenResponse start(User user, String deviceName) {
@@ -167,6 +176,30 @@ public class SessionService {
     @Transactional
     public void revokeAll(Long userId) {
         sessions.revokeAll(userId, Instant.now());
+    }
+
+    /**
+     * Issues a one-time 24-hour token for the "PIN changed" alert email (T-139) so the account owner can sign out
+     * every device from any browser without signing in first. Only the token's SHA-256 is stored.
+     */
+    public String issueSignOutAllToken(Long userId) {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        redis.opsForValue().set(SIGN_OUT_TOKEN_PREFIX + sha256(token), userId.toString(), SIGN_OUT_TOKEN_TTL);
+        return token;
+    }
+
+    @Transactional
+    public void revokeAllByToken(String token) {
+        String userId = redis.opsForValue().getAndDelete(SIGN_OUT_TOKEN_PREFIX + sha256(token));
+        if (userId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SIGN_OUT_TOKEN",
+                    "This sign-out link has expired or was already used");
+        }
+        long id = Long.parseLong(userId);
+        sessions.revokeAll(id, Instant.now());
+        log.info("All sessions of user {} revoked via email link", id);
     }
 
     // Daily; idempotent, so running on several instances at once is harmless.

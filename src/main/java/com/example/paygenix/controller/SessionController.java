@@ -1,6 +1,7 @@
 package com.example.paygenix.controller;
 
 import com.example.paygenix.dto.ApiResponseData;
+import com.example.paygenix.dto.request.RevokeSessionsTokenRequest;
 import com.example.paygenix.dto.response.SessionResponse;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.security.RefreshCookie;
@@ -9,7 +10,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +20,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -63,6 +68,20 @@ public class SessionController {
     @DeleteMapping
     public ResponseEntity<ApiResponseData<Void>> revokeAll(@AuthenticationPrincipal User user) {
         sessionService.revokeAll(user.getId());
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie.clear()).body(ApiResponseData.success(null));
+    }
+
+    @Operation(summary = "Revoke all sessions with an alert-email token",
+            description = "Redeems the one-time token from a security alert email (such as the PIN-changed notice) "
+                    + "to sign out every device without signing in.")
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "All sessions revoked"),
+            @ApiResponse(responseCode = "400", description = "Token invalid, expired or already used (INVALID_SIGN_OUT_TOKEN) or malformed (VALIDATION_FAILED)")
+    })
+    @PostMapping("/revoke-by-token")
+    public ResponseEntity<ApiResponseData<Void>> revokeAllByToken(@Valid @RequestBody RevokeSessionsTokenRequest request) {
+        sessionService.revokeAllByToken(request.token());
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie.clear()).body(ApiResponseData.success(null));
     }
 }

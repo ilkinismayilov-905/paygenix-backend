@@ -464,6 +464,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/sessions/revoke-by-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke all sessions with an alert-email token
+         * @description Redeems the one-time token from a security alert email (such as the PIN-changed notice) to sign out every device without signing in.
+         */
+        post: operations["revokeAllByToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh-token": {
         parameters: {
             query?: never;
@@ -1455,6 +1475,9 @@ export interface components {
         IssuedCardResponse: {
             cardNumber?: string;
             card?: components["schemas"]["CardResponse"];
+        };
+        RevokeSessionsTokenRequest: {
+            token: string;
         };
         ApiResponseDataJwtTokenResponse: {
             /** Format: date-time */
@@ -3247,6 +3270,39 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseDataIssuedCardResponse"];
+                };
+            };
+        };
+    };
+    revokeAllByToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeSessionsTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description All sessions revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+            /** @description Token invalid, expired or already used (INVALID_SIGN_OUT_TOKEN) or malformed (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
                 };
             };
         };

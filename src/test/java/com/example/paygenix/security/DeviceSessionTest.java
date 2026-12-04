@@ -207,6 +207,37 @@ class DeviceSessionTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data[0].deviceName").value("Paygenix-iOS/1.0"));
     }
 
+    @Test
+    void signOutTokenRevokesEveryDeviceOnceWithoutSigningIn() throws Exception {
+        User user = createUser();
+        JwtTokenResponse phone = sessionService.start(user, "phone");
+        JwtTokenResponse laptop = sessionService.start(user, "laptop");
+        JwtTokenResponse other = sessionService.start(createUser(), "phone");
+        String token = sessionService.issueSignOutAllToken(user.getId());
+
+        mockMvc.perform(post("/api/v1/auth/sessions/revoke-by-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(r -> assertThat(r.getResponse().getHeader("Set-Cookie")).contains("Max-Age=0"));
+
+        assertThat(meStatus("Bearer " + phone.token())).isIn(302, 401);
+        assertThat(meStatus("Bearer " + laptop.token())).isIn(302, 401);
+        refresh(laptop.refreshToken()).andExpect(status().isUnauthorized());
+        assertThat(meStatus("Bearer " + other.token())).isEqualTo(200);
+
+        // one-time: replaying the same link fails
+        mockMvc.perform(post("/api/v1/auth/sessions/revoke-by-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SIGN_OUT_TOKEN"));
+
+        // neighbouring session endpoints stay protected
+        mockMvc.perform(get("/api/v1/auth/sessions")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/auth/sessions")).andExpect(status().isUnauthorized());
+    }
+
     private UUID sessionId(JwtTokenResponse tokens) {
         return jwtService.extractSessionId(tokens.token());
     }

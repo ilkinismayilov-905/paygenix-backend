@@ -1772,6 +1772,49 @@
         } ]
       }
     },
+    "/api/v1/auth/sessions/revoke-by-token" : {
+      "post" : {
+        "tags" : [ "Sessions" ],
+        "summary" : "Revoke all sessions with an alert-email token",
+        "description" : "Redeems the one-time token from a security alert email (such as the PIN-changed notice) to sign out every device without signing in.",
+        "operationId" : "revokeAllByToken",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RevokeSessionsTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "All sessions revoked",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Token invalid, expired or already used (INVALID_SIGN_OUT_TOKEN) or malformed (VALIDATION_FAILED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
     "/api/v1/auth/refresh-token" : {
       "post" : {
         "tags" : [ "Authentication" ],
@@ -3992,6 +4035,17 @@
             "$ref" : "#/components/schemas/CardResponse"
           }
         }
+      },
+      "RevokeSessionsTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 512,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
       },
       "ApiResponseDataJwtTokenResponse" : {
         "type" : "object",
