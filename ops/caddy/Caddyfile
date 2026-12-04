@@ -1,18 +1,25 @@
-# TLS edge for a single-server deploy (docker-compose.yaml, profile "tls"; docs/DEPLOY.md). Caddy gets and renews
-# Let's Encrypt certificates for both names by itself; both must point at this server and ports 80/443 must be open.
+# TLS edge for a single-server deploy (docker-compose.yaml, profile "tls"; docs/DEPLOY.md).
+#
+# With domains: ACME_EMAIL=<an address>. Caddy gets and renews Let's Encrypt certificates for both names by itself;
+# both must point at this server and ports 80/443 must be open.
+# Without a domain (T-147): APP_DOMAIN=<server IP>, MEDIA_DOMAIN=<server IP>:8443 and ACME_EMAIL=internal. Caddy then
+# signs the certificate with its own CA, which browsers warn about until it is accepted (once per address).
 {
-	email {$ACME_EMAIL}
+	# browsers send no server name for an IP address; this picks the certificate (no effect with a domain)
+	default_sni {$APP_DOMAIN}
 }
 
 # the app: frontend, same-origin /api and the Google sign-in round trip (nginx in paygenix-web)
 {$APP_DOMAIN} {
+	tls {$ACME_EMAIL}
 	encode zstd gzip
 	reverse_proxy paygenix-web:80
 }
 
-# presigned storage links (MINIO_URL=https://MEDIA_DOMAIN). The Host header is passed through unchanged, so the
-# signatures the app made for this name still match.
+# presigned storage links (MINIO_PUBLIC_URL=https://MEDIA_DOMAIN). The Host header is passed through unchanged, so
+# the signatures the app made for this name still match.
 {$MEDIA_DOMAIN} {
+	tls {$ACME_EMAIL}
 	request_body {
 		max_size 11MB
 	}

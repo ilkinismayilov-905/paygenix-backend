@@ -39,6 +39,7 @@ T-136, T-138, T-140. The latest ones:
 | T-144 | Phone payments: reserve (card → `PAYMENT_HOLD`, committed) → operator call with no transaction or row lock → settle (hold → payout + cashback) or release (`PAYMENT_RELEASE`); unknown answers stay `PROCESSING`, a retry re-asks with the same reference, `PaymentReconciliation` asks `status()` every minute after 2 min; confirm's idempotency key is claimed outside the long transaction (`executeInSteps`, 409 RESOURCE_BUSY while running); cards with a held payment cannot be closed; V20 |
 | T-145 | Card issue: one open Idempotency-Key per currency, so a USD try between a lost AZN answer and its retry cannot issue a second AZN card |
 | T-146 | Deploy preparation: Caddy TLS edge (profile `tls`, `ops/caddy/Caddyfile`), nginx takes client IP/scheme only from it (real_ip), SeaweedFS S3 storage + bucket init in compose (profiles `local`/`e2e`/`storage`) replacing the unpullable MinIO image, KYC upload E2E test with storage in CI, runbook `docs/DEPLOY.md` |
+| T-147 | Deploy without a domain: Caddy serves the server IP with its own CA (`ACME_EMAIL=internal`, `default_sni`), storage links on `<IP>:8443`; `MINIO_PUBLIC_URL` so the API reaches storage on the compose network while links are signed for the browser's address (a second, presign-only client) |
 
 New tasks are numbered from T-141 on (the highest id found was T-140).
 

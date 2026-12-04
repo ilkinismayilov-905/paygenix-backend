@@ -2,10 +2,12 @@ package com.example.paygenix.media;
 
 import com.example.paygenix.exceptions.ApiException;
 import io.minio.GetPresignedObjectUrlArgs;
+import com.example.paygenix.config.MinioConfig;
 import io.minio.MinioClient;
 import io.minio.RemoveObjectArgs;
 import io.minio.http.Method;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,8 +22,11 @@ public class ProfileMediaStorage extends AbstractMediaStorage {
     @Value("${minio.bucket.pp}")
     private String bucket;
 
-    public ProfileMediaStorage(MinioClient minioClient) {
+    private final MinioClient presigner;
+
+    public ProfileMediaStorage(MinioClient minioClient, @Qualifier(MinioConfig.PRESIGNER) MinioClient presigner) {
         super(minioClient);
+        this.presigner = presigner;
     }
 
     public String uploadProfileImage(MultipartFile file, Long userId) {
@@ -30,7 +35,7 @@ public class ProfileMediaStorage extends AbstractMediaStorage {
 
     public String presign(String objectName) {
         try {
-            return minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+            return presigner.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                     .method(Method.GET).bucket(bucket).object(objectName).expiry(PRESIGN_SECONDS).build());
         } catch (Exception e) {
             log.error("Presigning a profile photo in bucket {} failed", bucket, e);

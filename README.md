@@ -87,8 +87,8 @@ Stripe webhook, backups, updates) is [`docs/DEPLOY.md`](docs/DEPLOY.md):
 docker compose --profile storage --profile tls up -d --build
 ```
 
-- **caddy** (profile `tls`): TLS with automatic Let's Encrypt certificates for `APP_DOMAIN` and `MEDIA_DOMAIN`, the
-  only service published to the internet ([`ops/caddy/Caddyfile`](ops/caddy/Caddyfile)).
+- **caddy** (profile `tls`): TLS with automatic Let's Encrypt certificates for `APP_DOMAIN` and `MEDIA_DOMAIN` (or,
+  without a domain, a self-signed one for the server's IP), the only service published to the internet ([`ops/caddy/Caddyfile`](ops/caddy/Caddyfile)).
 - **paygenix-web**: nginx with the frontend build, the same-origin `/api` and Google sign-in proxy, a strict CSP and
   long-lived caching for hashed assets ([`frontend/nginx/`](frontend/nginx)). It believes `X-Forwarded-*` only from
   Caddy, and the API only from nginx, so rate limits see the real client.

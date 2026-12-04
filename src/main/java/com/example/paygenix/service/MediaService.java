@@ -2,9 +2,11 @@ package com.example.paygenix.service;
 
 import com.example.paygenix.exceptions.ApiException;
 import io.minio.GetPresignedObjectUrlArgs;
+import com.example.paygenix.config.MinioConfig;
 import io.minio.MinioClient;
 import io.minio.http.Method;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +23,8 @@ public class MediaService {
     @Value("${story.presign-seconds}")
     private int presignSeconds;
 
-    public MediaService(MinioClient minioClient) {
+    // signs for the address browsers use (MinioConfig.PRESIGNER)
+    public MediaService(@Qualifier(MinioConfig.PRESIGNER) MinioClient minioClient) {
         this.minioClient = minioClient;
     }
 
