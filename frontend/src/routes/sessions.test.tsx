@@ -19,18 +19,26 @@ const list = [
 let sessions: () => Response
 let revokeOne: () => Response
 let revokeAll: () => Response
+let revokeByToken: () => Response
 const deleted: string[] = []
+const tokenCalls: unknown[] = []
 beforeEach(() => {
   deleted.length = 0
+  tokenCalls.length = 0
   signedIn('session')
   sessions = () => ok(list)
   revokeOne = () => ok(null)
   revokeAll = () => ok(null)
+  revokeByToken = () => ok(null)
   vi.stubGlobal('fetch', async (req: Request) => {
     const url = new URL(req.url)
     if (url.pathname === '/api/v1/auth/me') return ok({ id: 1, username: 'nigar', pendingLegalDocuments: [] })
     if (url.pathname === '/api/v1/auth/sessions' && req.method === 'GET') return sessions()
     if (url.pathname === '/api/v1/auth/sessions' && req.method === 'DELETE') { deleted.push('all'); return revokeAll() }
+    if (url.pathname === '/api/v1/auth/sessions/revoke-by-token' && req.method === 'POST') {
+      tokenCalls.push(await req.clone().json())
+      return revokeByToken()
+    }
     if (url.pathname.startsWith('/api/v1/auth/sessions/') && req.method === 'DELETE') { deleted.push(url.pathname.split('/').pop()!); return revokeOne() }
     if (url.pathname === '/api/v1/auth/logout') return ok(null)
     return json(404, {})
@@ -105,4 +113,20 @@ test('a failed load offers a retry', async () => {
   sessions = () => ok(list)
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findAllByRole('listitem')).toHaveLength(2)
+})
+
+test('email sign-out link revokes every device on button press and signs this tab out', async () => {
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/security/sign-out?token=tok-123'] })} />)
+  expect(tokenCalls).toHaveLength(0) // GET load alone never redeems the token
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out everywhere' }))
+  expect(await screen.findByRole('heading', { name: 'Every device is signed out.' })).toHaveFocus()
+  expect(tokenCalls).toEqual([{ token: 'tok-123' }])
+  expect(getAccessToken()).toBeNull()
+})
+
+test('expired or missing email sign-out link tells the user', async () => {
+  revokeByToken = () => json(400, { code: 'INVALID_SIGN_OUT_TOKEN' })
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/security/sign-out?token=used'] })} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out everywhere' }))
+  expect(await screen.findByText('This sign-out link has expired or was already used.')).toBeInTheDocument()
 })

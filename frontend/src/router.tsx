@@ -17,6 +17,7 @@ export const routes = [
         ],
       },
       { path: '/oauth2/callback', lazy: page(() => import('./routes/OAuthCallback')) },
+      { path: '/security/sign-out', lazy: page(() => import('./routes/RevokeSessions')) },
       // readable signed in or not, and before pending Terms are accepted
       { path: '/legal/terms', lazy: async () => ({ Component: (await import('./routes/LegalPage')).Terms }) },
       { path: '/legal/privacy', lazy: async () => ({ Component: (await import('./routes/LegalPage')).Privacy }) },
