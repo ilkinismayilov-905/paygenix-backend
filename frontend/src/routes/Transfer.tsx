@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { api, retryAfterMinutes } from '../api/client'
 import { t } from '../i18n'
 import { Button, formatMoney, PinInput, TextField, type Currency } from '../ui'
-import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal } from './money'
+import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal, type MoneyAlert } from './money'
 import { addAmounts, percentOf, useFees } from './fees'
 import { CardsGate, MoneyDone, MoneyError } from './MoneyViews'
 
@@ -25,7 +25,7 @@ type Form = z.output<typeof schema>
 export default function Transfer() {
   const { cards, reload, retry } = useOwnCards()
   const recheckLegal = useRecheckLegal()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MoneyAlert | null>(null)
   const [done, setDone] = useState<Done | null>(null)
   // One key per (card, recipient, amount), PIN left out like the server does: a resend of the same transfer (network error,
   // RESOURCE_BUSY, retyped PIN) reuses it, so it cannot move money twice. The server keeps a key only on success.
@@ -56,20 +56,21 @@ export default function Transfer() {
         setDone({ amount: r.amount, currency: r.currency, last4: form.toCardNumber.slice(-4) })
         return
       }
-      switch (problemCode(problem)) {
+      const code = problemCode(problem)
+      switch (code) {
         case 'INVALID_PIN': setValue('pin', ''); setFieldError('pin', { message: t('money.pinWrong') }); return
-        case 'NOT_FOUND': setError(t('transfer.notFound')); return // the recipient, or the source card if it was just closed
+        case 'NOT_FOUND': setError({ message: t('transfer.notFound'), code }); return // the recipient, or the source card if it was just closed
         case 'SAME_CARD': setFieldError('toCardNumber', { message: t('transfer.sameCard') }, { shouldFocus: true }); return
         case 'CURRENCY_MISMATCH': setFieldError('toCardNumber', { message: t('transfer.currencyMismatch') }, { shouldFocus: true }); return
         case 'INSUFFICIENT_BALANCE': setFieldError('amount', { message: t('transfer.insufficient') }, { shouldFocus: true }); return
-        case 'PIN_LOCKED': setError(t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 })); return
-        case 'PIN_NOT_SET': setError(t('money.pinNotSet')); return
-        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError(t('money.legal')); return
-        case 'RESOURCE_BUSY': setError(t('money.busy')); return
-        default: setError(t('transfer.rejected'))
+        case 'PIN_LOCKED': setError({ message: t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 }), code }); return
+        case 'PIN_NOT_SET': setError({ message: t('money.pinNotSet'), code }); return
+        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError({ message: t('money.legal'), code }); return
+        case 'RESOURCE_BUSY': setError({ message: t('money.busy'), code }); return
+        default: setError({ message: t('transfer.rejected'), code })
       }
     } catch {
-      setError(t('transfer.failed')) // the key is kept: pressing Send again is a safe retry
+      setError({ message: t('transfer.failed') }) // the key is kept: pressing Send again is a safe retry
     }
   }
 

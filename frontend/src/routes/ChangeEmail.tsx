@@ -8,7 +8,7 @@ import { broadcastSignOut, signedOut } from '../auth/session'
 import { t } from '../i18n'
 import { Button, PinInput, TextField } from '../ui'
 import { MoneyError } from './MoneyViews'
-import { pinSchema, problemCode } from './money'
+import { pinSchema, problemCode, type MoneyAlert } from './money'
 
 /**
  * Change email: new address + current PIN (POST /api/v1/profile/email) → the code sent to the new address and the one
@@ -32,7 +32,7 @@ const RESTART = new Set(['OTP_EXPIRED', 'TOO_MANY_ATTEMPTS', 'EMAIL_TAKEN'])
 export default function ChangeEmail() {
   const [step, setStep] = useState<Step>('start')
   const [email, setEmail] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MoneyAlert | null>(null)
 
   if (step === 'done') {
     return (
@@ -59,7 +59,7 @@ export default function ChangeEmail() {
   )
 }
 
-function StartForm({ defaultEmail, onSent, onError }: { defaultEmail: string; onSent: (email: string) => void; onError: (e: string | null) => void }) {
+function StartForm({ defaultEmail, onSent, onError }: { defaultEmail: string; onSent: (email: string) => void; onError: (e: MoneyAlert | null) => void }) {
   const { register, control, handleSubmit, setValue, setError, formState: { errors, isSubmitting } } =
     useForm<StartInput, unknown, StartForm>({ resolver: zodResolver(startSchema), defaultValues: { email: defaultEmail, pin: '' } })
 
@@ -69,18 +69,19 @@ function StartForm({ defaultEmail, onSent, onError }: { defaultEmail: string; on
       const { error: problem, response } = await api.POST('/api/v1/profile/email', { body: form })
       if (response.ok) return onSent(form.email)
       const minutes = retryAfterMinutes(response)
-      switch (problemCode(problem)) {
+      const code = problemCode(problem)
+      switch (code) {
         case 'INVALID_PIN': setValue('pin', ''); return setError('pin', { message: t('money.pinWrong') }, { shouldFocus: true })
         case 'EMAIL_TAKEN': return setError('email', { message: t('changeEmail.taken') }, { shouldFocus: true })
-        case 'VALIDATION_FAILED': return onError(t('signUp.invalid'))
-        case 'PIN_NOT_SET': return onError(t('money.pinNotSet'))
-        case 'PIN_LOCKED': return onError(t('money.pinLocked', { minutes: minutes ?? 15 }))
-        case 'OTP_SEND_TOO_FREQUENT': return onError(t('changePin.wait', { minutes: minutes ?? 1 }))
-        case 'EMAIL_CHANGE_LIMIT': return onError(t('changeEmail.limit', { hours: Math.max(1, Math.ceil((minutes ?? 1440) / 60)) }))
-        default: return onError(t('signUp.failed'))
+        case 'VALIDATION_FAILED': return onError({ message: t('signUp.invalid'), code })
+        case 'PIN_NOT_SET': return onError({ message: t('money.pinNotSet'), code })
+        case 'PIN_LOCKED': return onError({ message: t('money.pinLocked', { minutes: minutes ?? 15 }), code })
+        case 'OTP_SEND_TOO_FREQUENT': return onError({ message: t('changePin.wait', { minutes: minutes ?? 1 }), code })
+        case 'EMAIL_CHANGE_LIMIT': return onError({ message: t('changeEmail.limit', { hours: Math.max(1, Math.ceil((minutes ?? 1440) / 60)) }), code })
+        default: return onError({ message: t('signUp.failed'), code })
       }
     } catch {
-      onError(t('signUp.failed'))
+      onError({ message: t('signUp.failed') })
     }
   }
 
@@ -98,7 +99,7 @@ function StartForm({ defaultEmail, onSent, onError }: { defaultEmail: string; on
 }
 
 function CodesForm({ email, onDone, onError, onBack }:
-  { email: string; onDone: () => void; onError: (e: string | null, restart?: boolean) => void; onBack: () => void }) {
+  { email: string; onDone: () => void; onError: (e: MoneyAlert | null, restart?: boolean) => void; onBack: () => void }) {
   const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } =
     useForm({ resolver: zodResolver(codesSchema), defaultValues: { otp: '', currentEmailOtp: '' } })
 
@@ -112,14 +113,14 @@ function CodesForm({ email, onDone, onError, onBack }:
         // one error for either code: the server does not say which was wrong
         setValue('otp', '')
         setValue('currentEmailOtp', '')
-        return onError(t('changeEmail.codesWrong'))
+        return onError({ message: t('changeEmail.codesWrong'), code: c })
       }
       if (c && RESTART.has(c)) {
-        return onError(t(c === 'EMAIL_TAKEN' ? 'changeEmail.takenMeanwhile' : c === 'OTP_EXPIRED' ? 'changeEmail.expired' : 'changePin.tooMany'), true)
+        return onError({ message: t(c === 'EMAIL_TAKEN' ? 'changeEmail.takenMeanwhile' : c === 'OTP_EXPIRED' ? 'changeEmail.expired' : 'changePin.tooMany'), code: c }, true)
       }
-      onError(t('signUp.failed'))
+      onError({ message: t('signUp.failed'), code: c })
     } catch {
-      onError(t('signUp.failed'))
+      onError({ message: t('signUp.failed') })
     }
   }
 

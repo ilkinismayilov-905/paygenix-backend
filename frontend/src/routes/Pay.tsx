@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { api, retryAfterMinutes } from '../api/client'
 import { t } from '../i18n'
 import { Button, formatMoney, PinInput, TextField, type Currency } from '../ui'
-import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal } from './money'
+import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal, type MoneyAlert } from './money'
 import { useFees } from './fees'
 import { CardsGate, MoneyDone, MoneyError } from './MoneyViews'
 import { toPhone } from './phone'
@@ -23,7 +23,7 @@ type Flow = { id: string; key: string; details: Details }
 export default function Pay() {
   const { cards, reload, retry } = useOwnCards()
   const recheckLegal = useRecheckLegal()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MoneyAlert | null>(null)
   const [flow, setFlow] = useState<Flow | null>(null)
   const [pin, setPin] = useState('')
   const [pinError, setPinError] = useState<string | undefined>()
@@ -42,7 +42,7 @@ export default function Pay() {
   const initiate = async (form: z.output<typeof schema>) => {
     setError(null)
     const card = Array.isArray(cards) ? pickCard(cards, form.fromCardId) : undefined
-    if (!card?.id) { setError(t('pay.cardGone')); return }
+    if (!card?.id) { setError({ message: t('pay.cardGone') }); return }
     const body = { phoneNumber: form.phoneNumber, fromCardId: card.id, amount: form.amount }
     const same = `${body.phoneNumber}|${body.fromCardId}|${body.amount}`
     const key = attempt.current?.body === same ? attempt.current.key : crypto.randomUUID()
@@ -57,15 +57,16 @@ export default function Pay() {
           details: { ...form, currency: card.currency as Currency, last4: card.maskedNumber?.slice(-4) ?? '' } })
         return
       }
-      switch (problemCode(problem)) {
+      const code = problemCode(problem)
+      switch (code) {
         case 'INSUFFICIENT_BALANCE': setFieldError('amount', { message: t('pay.insufficient') }, { shouldFocus: true }); return
-        case 'NOT_FOUND': setError(t('pay.cardGone')); reload(); return
-        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError(t('money.legal')); return
-        case 'RESOURCE_BUSY': setError(t('money.busy')); return
-        default: setError(t('pay.rejected'))
+        case 'NOT_FOUND': setError({ message: t('pay.cardGone'), code }); reload(); return
+        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError({ message: t('money.legal'), code }); return
+        case 'RESOURCE_BUSY': setError({ message: t('money.busy'), code }); return
+        default: setError({ message: t('pay.rejected'), code })
       }
     } catch {
-      setError(t('pay.failed'))
+      setError({ message: t('pay.failed') })
     }
   }
 
@@ -81,25 +82,26 @@ export default function Pay() {
         setDone({ amount: r.amount, currency: r.currency, phone: flow.details.phoneNumber })
         return
       }
-      switch (problemCode(problem)) {
+      const code = problemCode(problem)
+      switch (code) {
         case 'INVALID_PIN': setPin(''); setPinError(t('money.pinWrong')); return
-        case 'PIN_LOCKED': setError(t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 })); return
-        case 'PIN_NOT_SET': setError(t('money.pinNotSet')); return
-        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError(t('money.legal')); return
-        case 'RESOURCE_BUSY': setError(t('money.busy')); return
-        case 'INSUFFICIENT_BALANCE': setError(t('pay.insufficient')); return
-        case 'PAYMENT_ALREADY_PROCESSED': setFlow(null); setError(t('pay.already')); reload(); return
-        case 'NOT_FOUND': setFlow(null); setError(t('pay.flowGone')); reload(); return // unknown flow, or the card was closed
-        case 'PAYMENT_EXPIRED': setFlow(null); setError(t('pay.expired')); return // not confirmed within 15 minutes
+        case 'PIN_LOCKED': setError({ message: t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 }), code }); return
+        case 'PIN_NOT_SET': setError({ message: t('money.pinNotSet'), code }); return
+        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError({ message: t('money.legal'), code }); return
+        case 'RESOURCE_BUSY': setError({ message: t('money.busy'), code }); return
+        case 'INSUFFICIENT_BALANCE': setError({ message: t('pay.insufficient'), code }); return
+        case 'PAYMENT_ALREADY_PROCESSED': setFlow(null); setError({ message: t('pay.already'), code }); reload(); return
+        case 'NOT_FOUND': setFlow(null); setError({ message: t('pay.flowGone'), code }); reload(); return // unknown flow, or the card was closed
+        case 'PAYMENT_EXPIRED': setFlow(null); setError({ message: t('pay.expired'), code }); return // not confirmed within 15 minutes
         // a refused number: the held amount went back to the card, so back to the form
-        case 'PHONE_TOPUP_REJECTED': setFlow(null); setError(t('pay.operatorRejected')); return
-        case 'PAYMENT_NEEDS_REVIEW': setFlow(null); setError(t('pay.review')); reload(); return
+        case 'PHONE_TOPUP_REJECTED': setFlow(null); setError({ message: t('pay.operatorRejected'), code }); return
+        case 'PAYMENT_NEEDS_REVIEW': setFlow(null); setError({ message: t('pay.review'), code }); reload(); return
         // the amount is held now (T-144): show the card's lower balance; same flow and key, so Pay retries safely
-        case 'PROVIDER_TIMEOUT': setError(t('pay.operatorTimeout')); reload(); return
-        default: setError(t('pay.rejected'))
+        case 'PROVIDER_TIMEOUT': setError({ message: t('pay.operatorTimeout'), code }); reload(); return
+        default: setError({ message: t('pay.rejected'), code })
       }
     } catch {
-      setError(t('pay.failed')) // same flow, same key: pressing Pay again is a safe retry
+      setError({ message: t('pay.failed') }) // same flow, same key: pressing Pay again is a safe retry
     } finally {
       setConfirming(false)
     }

@@ -10,6 +10,7 @@ import type { ShellContext } from './AppShell'
 // Shared by the money-moving screens (transfer, pay).
 
 export type Card = components['schemas']['CardResponse']
+export type MoneyAlert = { message: string; code?: string }
 
 /** "010,5" and "10.50" are the same money: one spelling, so an idempotency key sees them as one request. */
 function canonical(amount: string): string {

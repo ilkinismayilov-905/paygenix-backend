@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { signedIn, signedOut } from '../auth/session'
+import { t } from '../i18n'
 import { routes } from '../router'
+import { MoneyError } from './MoneyViews'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -93,4 +95,16 @@ test('a transfer with a short PIN focuses the PIN', async () => {
   await enter('12', 'Send')
   expect(await screen.findByText('Enter your 6-digit PIN.')).toBeInTheDocument()
   expect(screen.getByLabelText('Digit 1 of 6')).toHaveFocus()
+})
+
+test('MoneyError keys the Set PIN action off problem code PIN_NOT_SET, never message text', () => {
+  const { rerender } = render(
+    <MemoryRouter><MoneyError error={{ message: t('money.pinNotSet'), code: 'OTHER_CODE' }} from="/pay" /></MemoryRouter>,
+  )
+  expect(screen.queryByRole('link', { name: 'Set PIN' })).toBeNull()
+
+  rerender(
+    <MemoryRouter><MoneyError error={{ message: 'Custom text', code: 'PIN_NOT_SET' }} from="/pay" /></MemoryRouter>,
+  )
+  expect(screen.getByRole('link', { name: 'Set PIN' })).toHaveAttribute('href', '/pin/setup')
 })

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { t } from '../i18n'
 import { Alert, Button, EmptyState, ErrorState, Money, Skeleton, type Currency } from '../ui'
-import type { Card } from './money'
+import type { Card, MoneyAlert } from './money'
 
 /** Loading, error and no-card states; renders `children` only when there is at least one card. */
 export function CardsGate({ cards, retry, children }: { cards: Card[] | null | 'failed'; retry: () => void; children: (cards: Card[]) => ReactNode }) {
@@ -15,11 +15,11 @@ export function CardsGate({ cards, retry, children }: { cards: Card[] | null | '
 }
 
 /** A money screen's error; PIN_NOT_SET gets a link to set the first PIN, which comes back to `from`. */
-export function MoneyError({ error, from }: { error: string; from: string }) {
-  const action = error === t('money.pinNotSet')
+export function MoneyError({ error, from }: { error: MoneyAlert; from: string }) {
+  const action = error.code === 'PIN_NOT_SET'
     ? <Link className="btn btn-secondary btn-sm" to="/pin/setup" state={{ from }}>{t('pinSetup.link')}</Link>
     : undefined
-  return <Alert tone="danger" title={error} action={action} />
+  return <Alert tone="danger" title={error.message} action={action} />
 }
 
 /** Result view. Focus moves to the heading because the form it replaces is gone, so screen readers read the result. */
