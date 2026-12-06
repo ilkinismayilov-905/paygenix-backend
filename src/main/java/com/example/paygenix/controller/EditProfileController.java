@@ -8,10 +8,8 @@ import com.example.paygenix.dto.response.EditProfileResponse;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.service.EditProfileService;
 import com.example.paygenix.service.EmailChangeService;
-import com.example.paygenix.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -23,7 +21,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,7 +36,6 @@ import java.util.List;
 public class EditProfileController {
 
     private final EditProfileService editProfileService;
-    private final UserService userService;
     private final EmailChangeService emailChangeService;
 
     @Operation(summary = "Update profile details", description = "Updates basic profile information for the authenticated user.")
@@ -51,12 +47,11 @@ public class EditProfileController {
     @PostMapping
     public ResponseEntity<ApiResponseData<EditProfileResponse>> updateProfile(
             @Valid @RequestBody EditProfileRequest request,
-            Authentication authentication) {
+            @AuthenticationPrincipal User user) {
 
-        String email = authentication.getName();
-        log.info("Updating profile");
+        log.info("Updating profile for user {}", user.getId());
 
-        EditProfileResponse response = editProfileService.editProfile(request, email);
+        EditProfileResponse response = editProfileService.editProfile(request, user.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponseData.build(
                 HttpStatus.CREATED,
                 "Profile updated successfully",
