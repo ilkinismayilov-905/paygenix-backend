@@ -2052,7 +2052,7 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataVoid"];
                 };
             };
-            /** @description PIN not 6 digits, or password not 8-72 characters / over 72 UTF-8 bytes (VALIDATION_FAILED) */
+            /** @description PIN not 6 digits, password not 8-72 characters / over 72 UTF-8 bytes, or malformed acceptedLegalDocuments (VALIDATION_FAILED) */
             400: {
                 headers: {
                     [name: string]: unknown;

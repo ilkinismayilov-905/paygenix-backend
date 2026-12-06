@@ -37,9 +37,13 @@ public class LegalAcceptanceService {
      */
     @Transactional
     public void accept(Long userId, List<LegalDocumentRef> shown) {
+        if (shown == null) {
+            throw ApiException.validation("documents: are required");
+        }
         for (LegalDocumentRef ref : shown) {
-            if (!SUPPORTED_TYPES.contains(ref.type())) {
-                throw ApiException.validation("type: must be TERMS or PRIVACY");
+            if (ref == null || ref.type() == null || !SUPPORTED_TYPES.contains(ref.type())
+                    || ref.version() == null || ref.version().isBlank()) {
+                throw ApiException.validation("type: must be TERMS or PRIVACY, and version is required");
             }
         }
         for (LegalDocumentRef ref : shown) {

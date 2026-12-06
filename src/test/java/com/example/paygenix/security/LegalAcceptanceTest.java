@@ -1,11 +1,18 @@
 package com.example.paygenix.security;
 
+import com.example.paygenix.dto.LegalDocumentRef;
 import com.example.paygenix.entity.User;
+import com.example.paygenix.exceptions.ApiException;
+import com.example.paygenix.service.LegalAcceptanceService;
 import com.example.paygenix.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // T-121: money moves need the active Terms and Privacy versions accepted; a new version asks again.
 class LegalAcceptanceTest extends IntegrationTest {
+
+    @Autowired LegalAcceptanceService legalAcceptanceService;
 
     @Test
     void transfersWaitForAcceptance() throws Exception {
@@ -74,8 +83,25 @@ class LegalAcceptanceTest extends IntegrationTest {
                 + "{\"type\":\"COOKIES\",\"version\":\"1\"}]";
         accept(user, mixedWithValid).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        accept(user, "[null]").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        // direct service guard (programmatic callers without @Valid)
+        assertBadServiceCall(() -> legalAcceptanceService.accept(user.getId(), null));
+        assertBadServiceCall(() -> legalAcceptanceService.accept(user.getId(), Arrays.asList((LegalDocumentRef) null)));
+        assertBadServiceCall(() -> legalAcceptanceService.accept(user.getId(), List.of(new LegalDocumentRef(null, "1"))));
+        assertBadServiceCall(() -> legalAcceptanceService.accept(user.getId(),
+                List.of(new LegalDocumentRef("TERMS", activeVersion("TERMS")), new LegalDocumentRef("COOKIES", "1"))));
 
         assertThat(acceptanceCount(user)).isZero();
+    }
+
+    private static void assertBadServiceCall(Runnable call) {
+        assertThatThrownBy(call::run)
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getErrorCode()).isEqualTo("VALIDATION_FAILED");
+                });
     }
 
     @Test
