@@ -15,7 +15,7 @@
    - So the browser never makes a cross-origin call, cookies work without CORS credentials, and the backend CORS setup (`allowCredentials=false`) can stay as it is.
 4. **Libraries** (kept small):
    - React Router: routing, code-split per route.
-   - TanStack Query: server state, caching, retries and loading/error states.
+   - Route-scoped hooks (`useEffect` + `openapi-fetch`) for server reads: balances and activity must be read fresh on mount and after every money movement, and unmounting clears state so cached data cannot leak across sign-out or account switches (amended T-131: TanStack Query was dropped after no screen used `useQuery`).
    - `openapi-typescript` + `openapi-fetch`: a typed client generated from the backend's OpenAPI spec. Types are regenerated with `npm run api:generate`. CI fails if the generated file is stale.
    - React Hook Form + Zod: forms. The Zod schemas mirror the backend validation rules.
    - Plain CSS with design tokens as CSS custom properties: no UI kit, so the look is our own.
