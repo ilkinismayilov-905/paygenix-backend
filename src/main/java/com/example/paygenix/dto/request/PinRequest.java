@@ -23,7 +23,7 @@ public record PinRequest(
         // may be empty only when nothing is published; the service checks that nothing stays pending
         @NotNull(message = "Accepted legal documents are required")
         @Size(max = 10)
-        List<@Valid LegalDocumentRef> acceptedLegalDocuments
+        List<@NotNull @Valid LegalDocumentRef> acceptedLegalDocuments
 ) {
     // bcrypt refuses to hash more than 72 bytes; non-ASCII characters take 2-4 bytes each
     @JsonIgnore // validation-only; keeps it out of JSON and the OpenAPI schema
