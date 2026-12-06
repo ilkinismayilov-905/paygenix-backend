@@ -4470,7 +4470,7 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataActivityPage"];
                 };
             };
-            /** @description page < 0 or size outside 1..100 */
+            /** @description page outside 0..1000 or size outside 1..100 */
             400: {
                 headers: {
                     [name: string]: unknown;

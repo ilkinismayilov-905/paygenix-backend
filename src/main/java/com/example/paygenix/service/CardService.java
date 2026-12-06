@@ -42,6 +42,7 @@ import java.util.Locale;
 @Slf4j
 public class CardService {
 
+    public static final int MAX_ACTIVITY_PAGE = 1000;
     private static final int VALID_YEARS = 4;
     private static final int MAX_ISSUE_ATTEMPTS = 5;
 
@@ -100,7 +101,7 @@ public class CardService {
         List<ActivityItem> items = rows.map(r -> new ActivityItem(r.getId(), r.getCardId(), r.getLast4(),
                 LedgerKind.valueOf(r.getKind()), r.getAmount().toPlainString(),
                 Currency.valueOf(r.getCurrency()), r.getCreatedAt())).getContent();
-        return new ActivityPage(items, page, size, rows.hasNext());
+        return new ActivityPage(items, page, size, page < MAX_ACTIVITY_PAGE && rows.hasNext());
     }
 
     @Transactional(readOnly = true)

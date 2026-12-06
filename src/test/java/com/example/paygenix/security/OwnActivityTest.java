@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
@@ -101,7 +102,23 @@ class OwnActivityTest extends IntegrationTest {
         activity(owner, "size=101").andExpect(status().isBadRequest());
         activity(owner, "size=0").andExpect(status().isBadRequest());
         activity(owner, "page=-1").andExpect(status().isBadRequest());
+        activity(owner, "page=1001").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        activity(owner, "page=1000").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hasNext").value(false));
         mockMvc.perform(get("/api/v1/cards/me/activity")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void compositeActivityIndexReplacesSingleColumnPrefixAndStopsHasNextAtPageCap() throws Exception {
+        Integer idx = jdbc.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'ledger_entries' "
+                        + "AND indexname = 'idx_ledger_entries_account_created_id'", Integer.class);
+        Integer oldIdx = jdbc.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'ledger_entries' "
+                        + "AND indexname = 'idx_ledger_entries_account_id'", Integer.class);
+        assertThat(idx).isEqualTo(1);
+        assertThat(oldIdx).isZero();
     }
 
     private ResultActions activity(User user, String query) throws Exception {
