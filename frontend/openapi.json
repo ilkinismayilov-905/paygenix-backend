@@ -1453,7 +1453,7 @@
             }
           },
           "400" : {
-            "description" : "Validation failed",
+            "description" : "Validation failed, or unknown document type (VALIDATION_FAILED)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -3649,7 +3649,8 @@
           "type" : {
             "type" : "string",
             "maxLength" : 32,
-            "minLength" : 0
+            "minLength" : 0,
+            "pattern" : "TERMS|PRIVACY"
           },
           "version" : {
             "type" : "string",
