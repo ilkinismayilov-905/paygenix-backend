@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Outlet } from 'react-router'
 import { signOut } from '../auth/signOut'
 import { t } from '../i18n'
@@ -7,7 +7,7 @@ import { AcceptLegal } from './legal'
 import { loadMe, type LegalRef } from './legalDocs'
 import { Logo } from './Logo'
 
-export type ShellContext = { admin: boolean }
+export type ShellContext = { admin: boolean; recheckLegal: () => Promise<boolean> }
 
 export default function AppShell() {
   const [busy, setBusy] = useState(false)
@@ -16,10 +16,21 @@ export default function AppShell() {
   const [pending, setPending] = useState<LegalRef[] | null>(null)
   // UI only: the admin API checks the role on every call
   const [admin, setAdmin] = useState(false)
+  const liveRef = useRef(true)
   useEffect(() => {
-    let live = true
-    void loadMe().then((me) => { if (live) { setPending(me?.pending ?? []); setAdmin(me?.admin ?? false) } })
-    return () => { live = false }
+    liveRef.current = true
+    void loadMe().then((me) => { if (liveRef.current) { setPending(me?.pending ?? []); setAdmin(me?.admin ?? false) } })
+    return () => { liveRef.current = false }
+  }, [])
+  // T-124: when a money call answers 403 LEGAL_ACCEPTANCE_REQUIRED (startup check failed, or a new version was
+  // published mid-session), re-read /auth/me and switch to AcceptLegal if documents are pending.
+  const recheckLegal = useCallback(async () => {
+    const me = await loadMe()
+    if (!me || !liveRef.current) return false
+    setAdmin(me.admin)
+    if (me.pending.length === 0) return false
+    setPending(me.pending)
+    return true
   }, [])
   const onSignOut = async () => {
     setBusy(true)
@@ -42,7 +53,7 @@ export default function AppShell() {
       </header>
       {failed && <Alert tone="danger" title={t('shell.signOutFailed')} />}
       {pending === null ? null : pending.length > 0 ? <AcceptLegal pending={pending} onDone={setPending} />
-        : <Outlet context={{ admin } satisfies ShellContext} />}
+        : <Outlet context={{ admin, recheckLegal } satisfies ShellContext} />}
     </div>
   )
 }

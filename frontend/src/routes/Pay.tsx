@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { api, retryAfterMinutes } from '../api/client'
 import { t } from '../i18n'
 import { Button, formatMoney, PinInput, TextField, type Currency } from '../ui'
-import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards } from './money'
+import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal } from './money'
 import { useFees } from './fees'
 import { CardsGate, MoneyDone, MoneyError } from './MoneyViews'
 import { toPhone } from './phone'
@@ -22,6 +22,7 @@ type Flow = { id: string; key: string; details: Details }
 
 export default function Pay() {
   const { cards, reload, retry } = useOwnCards()
+  const recheckLegal = useRecheckLegal()
   const [error, setError] = useState<string | null>(null)
   const [flow, setFlow] = useState<Flow | null>(null)
   const [pin, setPin] = useState('')
@@ -59,7 +60,7 @@ export default function Pay() {
       switch (problemCode(problem)) {
         case 'INSUFFICIENT_BALANCE': setFieldError('amount', { message: t('pay.insufficient') }, { shouldFocus: true }); return
         case 'NOT_FOUND': setError(t('pay.cardGone')); reload(); return
-        case 'LEGAL_ACCEPTANCE_REQUIRED': setError(t('money.legal')); return
+        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError(t('money.legal')); return
         case 'RESOURCE_BUSY': setError(t('money.busy')); return
         default: setError(t('pay.rejected'))
       }
@@ -84,7 +85,7 @@ export default function Pay() {
         case 'INVALID_PIN': setPin(''); setPinError(t('money.pinWrong')); return
         case 'PIN_LOCKED': setError(t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 })); return
         case 'PIN_NOT_SET': setError(t('money.pinNotSet')); return
-        case 'LEGAL_ACCEPTANCE_REQUIRED': setError(t('money.legal')); return
+        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError(t('money.legal')); return
         case 'RESOURCE_BUSY': setError(t('money.busy')); return
         case 'INSUFFICIENT_BALANCE': setError(t('pay.insufficient')); return
         case 'PAYMENT_ALREADY_PROCESSED': setFlow(null); setError(t('pay.already')); reload(); return
