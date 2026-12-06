@@ -32,30 +32,25 @@ public class EditProfileService {
     private final EditProfileMapper mapper;
     private final UserRepository userRepository;
     private final ProfileMediaStorage profileMediaStorage;
-    private final UserService userService;
     private final TransactionTemplate transactionTemplate;
 
     static final long MAX_PHOTO_BYTES = 5L * 1024 * 1024;
 
-    @Transactional()
+    @Transactional
     @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
-    public EditProfileResponse editProfile(EditProfileRequest editProfile, String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        EditProfile profile = editProfileRepository.findByEmail(email)
+    public EditProfileResponse editProfile(EditProfileRequest editProfile, Long userId) {
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        EditProfile profile = editProfileRepository.findByUserIdForUpdate(userId)
                 .orElseGet(() -> EditProfile.builder()
-                        .email(email)
                         .fullName(user.getDisplayName())
                         .build()
                 );
+        profile.setEmail(user.getEmail());
 
         if (editProfile.fullName() != null) profile.setFullName(editProfile.fullName());
         if (editProfile.dateOfBirth() != null) profile.setDateOfBirth(editProfile.dateOfBirth());
-        if (editProfile.gender() != null) {
-            profile.setGender(editProfile.gender());
-        } else {
-            profile.setGender(profile.getGender());
-        }
+        if (editProfile.gender() != null) profile.setGender(editProfile.gender());
         if (editProfile.phoneNumber() != null) profile.setPhoneNumber(editProfile.phoneNumber());
         if (profile.getId() == null && (profile.getFullName() == null || profile.getPhoneNumber() == null
                 || profile.getDateOfBirth() == null || profile.getGender() == null)) {
@@ -65,13 +60,12 @@ public class EditProfileService {
         profile.setUser(user);
 
         user.setFullname(profile.getFullName());
-        log.info("User data changed");
+        log.info("User data changed for user {}", userId);
 
         userRepository.save(user);
-        editProfileRepository.save(profile);
-        log.info("UserProfile data changed");
-        return mapper.toEditProfileResponse(profile);
-
+        EditProfile saved = editProfileRepository.save(profile);
+        log.info("UserProfile data changed for user {}", userId);
+        return withPhotoUrl(mapper.toEditProfileResponse(saved));
     }
 
     /**

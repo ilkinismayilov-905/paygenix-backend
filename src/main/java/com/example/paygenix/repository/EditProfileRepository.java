@@ -9,7 +9,6 @@ import java.util.Optional;
 
 @Repository
 public interface EditProfileRepository extends JpaRepository<EditProfile, Long> {
-    Optional<EditProfile> findByEmail(String email);
     Optional<EditProfile> findByUserId(Long userId);
 
     // photo changes hold the row, so two uploads (or an upload and a remove) cannot lose each other's file

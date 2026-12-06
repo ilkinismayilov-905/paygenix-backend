@@ -43,6 +43,21 @@ class OwnProfileTest extends IntegrationTest {
         mockMvc.perform(get("/api/v1/profile/me")).andExpect(status().isUnauthorized());
     }
 
+    // T-133: profile updates look up by user_id (never edit_profile.email), healing a stale email instead of 500ing
+    @Test
+    void updateLooksUpByUserIdEvenIfStoredProfileEmailDrifted() throws Exception {
+        User user = createUser();
+        save(user, "Nigar Aliyeva", "+994501234567");
+        jdbc.update("UPDATE edit_profile SET email = 'stale@example.test' WHERE user_id = ?", user.getId());
+
+        mockMvc.perform(post("/api/v1/profile").header("Authorization", bearer(user)).contentType("application/json")
+                        .content("{\"fullName\":\"Nigar Updated\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.fullName").value("Nigar Updated"))
+                .andExpect(jsonPath("$.data.phoneNumber").value("+994501234567"))
+                .andExpect(jsonPath("$.data.email").value(user.getEmail()));
+    }
+
     private void save(User user, String name, String phone) throws Exception {
         mockMvc.perform(post("/api/v1/profile").header("Authorization", bearer(user)).contentType("application/json")
                         .content("""
