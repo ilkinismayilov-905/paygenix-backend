@@ -12,18 +12,22 @@ const paid = () => ok({ phoneNumber: '+994501234567', fromCardNumber: '**** ****
 
 type Call = { path: string; key: string | null; body: Record<string, unknown> }
 let cardList: unknown[]
+let pendingLegal: unknown[]
 let initiate: () => Response | Promise<Response>
 let confirm: () => Response | Promise<Response>
 const calls: Call[] = []
 beforeEach(() => {
   calls.length = 0
+  pendingLegal = []
   signedIn('session')
   cardList = [card]
   initiate = () => ok('flow-1')
   confirm = paid
   vi.stubGlobal('fetch', async (req: Request) => {
     const url = new URL(req.url)
-    if (url.pathname === '/api/v1/auth/me') return ok({ id: 1, username: 'nigar', pendingLegalDocuments: [] })
+    if (url.pathname === '/api/v1/auth/me') return ok({ id: 1, username: 'nigar', pendingLegalDocuments: pendingLegal })
+    if (url.pathname === '/api/v1/legal/terms') return ok({ type: 'TERMS', version: '2', content: 'Updated terms' })
+    if (url.pathname === '/api/v1/legal/acceptances') { pendingLegal = []; return ok(null) }
     if (url.pathname === '/api/v1/cards/me') return ok(cardList)
     if (url.pathname.startsWith('/api/v1/payment/')) {
       calls.push({ path: url.pathname, key: req.headers.get('Idempotency-Key'), body: await req.clone().json() })
@@ -178,4 +182,31 @@ test('a payment that needs a manual check goes back to the form with that messag
   pay()
   expect(await screen.findByText(/needs a manual check. Nothing more will be charged/)).toBeInTheDocument()
   expect(screen.getByLabelText('Phone number')).toBeInTheDocument()
+})
+
+test('403 LEGAL_ACCEPTANCE_REQUIRED on initiate or confirm re-checks /auth/me and shows the accept screen', async () => {
+  // initiate: /auth/me has pending Terms -> opens AcceptLegal
+  initiate = () => { pendingLegal = [{ type: 'TERMS', version: '2' }]; return json(403, { code: 'LEGAL_ACCEPTANCE_REQUIRED' }) }
+  await details()
+  expect(await screen.findByRole('heading', { name: 'Updated Terms' })).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Terms' }))
+  expect(await screen.findByText('Updated terms')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+  expect(await screen.findByRole('heading', { name: 'Pay by phone' })).toBeInTheDocument()
+
+  // confirm: /auth/me now also triggers AcceptLegal (and falls back to banner if nothing pending)
+  initiate = () => ok('flow-1')
+  confirm = () => json(403, { code: 'LEGAL_ACCEPTANCE_REQUIRED' })
+  fireEvent.change(await screen.findByLabelText('Phone number'), { target: { value: '050 123 45 67' } })
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12,3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('heading', { name: 'Confirm payment' })
+  enterPin()
+  pay()
+  expect(await screen.findByText('Accept the updated Terms first. Reload the page to see them.')).toBeInTheDocument()
+
+  pendingLegal = [{ type: 'TERMS', version: '2' }]
+  pay()
+  expect(await screen.findByRole('heading', { name: 'Updated Terms' })).toHaveFocus()
 })

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router'
 import { z } from 'zod'
 import { api, type Problem } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 import { formatMoney, type Currency } from '../ui'
+import type { ShellContext } from './AppShell'
 
 // Shared by the money-moving screens (transfer, pay).
 
@@ -49,3 +51,9 @@ export const pickCard = (cards: Card[], id: string): Card | undefined => cards.f
 
 export const cardLabel = (c: Card) =>
   `•••• ${c.maskedNumber?.slice(-4) ?? ''} · ${c.amount ? formatMoney(c.amount, c.currency as Currency) : ''}`
+
+/** Re-checks `/api/v1/auth/me` from the app shell and opens `AcceptLegal` if new documents are pending (T-124). */
+export function useRecheckLegal() {
+  const shell = useOutletContext<ShellContext | undefined>()
+  return useCallback(async () => (await shell?.recheckLegal()) ?? false, [shell])
+}

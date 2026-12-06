@@ -38,7 +38,7 @@ All `/api/v1/**` calls except the public ones need `Authorization: Bearer <acces
 | Admin: identity reviews | `/admin/kyc`, `/admin/kyc/:id` (admins only; others get 404; "Review" in the header) | `GET /api/v1/admin/kyc?status=&page=&size=`, `GET /api/v1/admin/kyc/{id}` (5-minute photo link), `POST /api/v1/admin/kyc/{id}/approve`, `POST /api/v1/admin/kyc/{id}/reject` {reason} (403 KYC_OWN_SUBMISSION, 409 KYC_ALREADY_REVIEWED) |
 | Report a problem | `/help/report` (link on Profile) | `POST /api/v1/reports` {category, message ≤ 2000, referenceId?} → report number |
 | Terms / Privacy | `/legal/terms`, `/legal/privacy` (public; linked from sign-in and Profile) | `GET /api/v1/legal/terms`, `GET /api/v1/legal/privacy` (404 → not published yet) |
-| Accept updated Terms/Privacy | shown by the app shell instead of the page while `GET /api/v1/auth/me` lists `pendingLegalDocuments` | `POST /api/v1/legal/acceptances` {documents} (409 LEGAL_VERSION_OUTDATED → re-read /me). Until accepted, transfers and payments answer 403 LEGAL_ACCEPTANCE_REQUIRED |
+| Accept updated Terms/Privacy | shown by the app shell instead of the page while `GET /api/v1/auth/me` lists `pendingLegalDocuments` (also re-checked when transfer or payment answers 403 `LEGAL_ACCEPTANCE_REQUIRED`) | `POST /api/v1/legal/acceptances` {documents} (409 LEGAL_VERSION_OUTDATED → re-read /me). Until accepted, transfers and payments answer 403 LEGAL_ACCEPTANCE_REQUIRED |
 
 ## System states
 

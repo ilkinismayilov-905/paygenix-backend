@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client'
 import { t } from '../i18n'
@@ -42,6 +42,7 @@ export function AcceptLegal({ pending, onDone }: { pending: LegalRef[]; onDone: 
   const [open, setOpen] = useState<LegalType | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const focusHeading = useCallback((el: HTMLHeadingElement | null) => { el?.focus() }, [])
   const accept = async () => {
     // accept only what the dialogs show: a stale text (server cache) must not be recorded as read
     const stale = pending.some((d) => { const doc = docs[legalTypeOf(d.type)]; return typeof doc !== 'object' || doc.version !== d.version })
@@ -63,7 +64,7 @@ export function AcceptLegal({ pending, onDone }: { pending: LegalRef[]; onDone: 
   }
   return (
     <main className="page">
-      <h1>{t('legal.title')}</h1>
+      <h1 ref={focusHeading} tabIndex={-1}>{t('legal.title')}</h1>
       <p className="muted">{t('legal.body')}</p>
       {error && <Alert tone="danger" title={error} />}
       <ul>

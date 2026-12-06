@@ -10,14 +10,18 @@ const ok = (data: unknown) => json(200, { data })
 const card = { id: 7, maskedNumber: '**** **** **** 2207', currency: 'AZN', amount: '89.80' }
 
 let transfer: (req: Request) => Promise<Response> | Response
+let pendingLegal: unknown[]
 const sent: { key: string | null; body: unknown }[] = []
 beforeEach(() => {
   sent.length = 0
+  pendingLegal = []
   signedIn('session')
   transfer = () => ok({ fromCardNumber: '**** **** **** 2207', toCardNumber: '**** **** **** 4455', amount: '10.50', currency: 'AZN' })
   vi.stubGlobal('fetch', async (req: Request) => {
     const url = new URL(req.url)
-    if (url.pathname === '/api/v1/auth/me') return ok({ id: 1, username: 'nigar', pendingLegalDocuments: [] })
+    if (url.pathname === '/api/v1/auth/me') return ok({ id: 1, username: 'nigar', pendingLegalDocuments: pendingLegal })
+    if (url.pathname === '/api/v1/legal/terms') return ok({ type: 'TERMS', version: '2', content: 'Updated terms' })
+    if (url.pathname === '/api/v1/legal/acceptances') { pendingLegal = []; return ok(null) }
     if (url.pathname === '/api/v1/cards/me') return ok([card])
     if (url.pathname === '/api/v1/fees') return ok({ commissionPercent: '2', cashbackPercent: '0.5' })
     if (url.pathname === '/api/v1/transfer') {
@@ -125,4 +129,22 @@ test('shows the fee and the total for the typed amount', async () => {
   expect(await screen.findByText('A 2% fee is added to this amount.')).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '10,5' } })
   expect(await screen.findByText('Fee 2%: ₼0.21. Total: ₼10.71.')).toBeInTheDocument()
+})
+
+test('403 LEGAL_ACCEPTANCE_REQUIRED re-checks /auth/me, shows the accept screen, and returns to transfer', async () => {
+  transfer = () => json(403, { code: 'LEGAL_ACCEPTANCE_REQUIRED' })
+  await fill()
+  // fallback banner when /auth/me still reports nothing pending
+  send()
+  expect(await screen.findByText('Accept the updated Terms first. Reload the page to see them.')).toBeInTheDocument()
+
+  // mid-session Terms update: /auth/me now lists the new version -> AcceptLegal opens and focuses its heading
+  pendingLegal = [{ type: 'TERMS', version: '2' }]
+  send()
+  expect(await screen.findByRole('heading', { name: 'Updated Terms' })).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Terms' }))
+  expect(await screen.findByText('Updated terms')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+  expect(await screen.findByRole('heading', { name: 'Send money' })).toBeInTheDocument()
 })

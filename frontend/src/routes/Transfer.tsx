@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { api, retryAfterMinutes } from '../api/client'
 import { t } from '../i18n'
 import { Button, formatMoney, PinInput, TextField, type Currency } from '../ui'
-import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards } from './money'
+import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal } from './money'
 import { addAmounts, percentOf, useFees } from './fees'
 import { CardsGate, MoneyDone, MoneyError } from './MoneyViews'
 
@@ -24,6 +24,7 @@ type Form = z.output<typeof schema>
 
 export default function Transfer() {
   const { cards, reload, retry } = useOwnCards()
+  const recheckLegal = useRecheckLegal()
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
   // One key per (card, recipient, amount), PIN left out like the server does: a resend of the same transfer (network error,
@@ -63,7 +64,7 @@ export default function Transfer() {
         case 'INSUFFICIENT_BALANCE': setFieldError('amount', { message: t('transfer.insufficient') }, { shouldFocus: true }); return
         case 'PIN_LOCKED': setError(t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 })); return
         case 'PIN_NOT_SET': setError(t('money.pinNotSet')); return
-        case 'LEGAL_ACCEPTANCE_REQUIRED': setError(t('money.legal')); return
+        case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError(t('money.legal')); return
         case 'RESOURCE_BUSY': setError(t('money.busy')); return
         default: setError(t('transfer.rejected'))
       }
