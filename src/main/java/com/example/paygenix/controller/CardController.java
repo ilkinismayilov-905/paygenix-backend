@@ -74,13 +74,13 @@ public class CardController {
             + "newest first. Optional cardId narrows it to one card.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Activity page"),
-            @ApiResponse(responseCode = "400", description = "page < 0 or size outside 1..100")
+            @ApiResponse(responseCode = "400", description = "page outside 0..1000 or size outside 1..100")
     })
     @GetMapping("/me/activity")
     public ResponseEntity<ApiResponseData<ActivityPage>> getMyActivity(
             @AuthenticationPrincipal User user,
             @RequestParam(required = false) Long cardId,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(CardService.MAX_ACTIVITY_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok(ApiResponseData.success(cardService.getMyActivity(user, cardId, page, size)));
     }
