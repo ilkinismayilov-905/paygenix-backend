@@ -65,7 +65,7 @@ public class LegalDocumentController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Recorded"),
-            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "400", description = "Validation failed, or unknown document type (VALIDATION_FAILED)"),
             @ApiResponse(responseCode = "409", description = "A version is not the active one, or an active document is "
                     + "missing (LEGAL_VERSION_OUTDATED); nothing was recorded, load the documents again")
     })

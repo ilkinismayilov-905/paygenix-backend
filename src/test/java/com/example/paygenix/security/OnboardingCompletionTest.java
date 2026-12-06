@@ -66,6 +66,23 @@ class OnboardingCompletionTest extends IntegrationTest {
                 .isEqualTo(OnboardingFlow.Step.USERNAME_SET);
     }
 
+    @Test
+    void unknownLegalDocumentTypeIsBadRequestAndCreatesNoUser() throws Exception {
+        OnboardingFlow flow = newFlow();
+
+        mockMvc.perform(put("/api/v1/onboarding/" + flow.getId() + "/pin")
+                        .header("Authorization", "Bearer " + jwtService.generateOnboardingToken(flow))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pin\":\"" + PIN + "\",\"password\":\"" + PASSWORD
+                                + "\",\"acceptedLegalDocuments\":[{\"type\":\"COOKIES\",\"version\":\"1\"}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        assertThat(userRepository.findByEmail(flow.getEmail())).isEmpty();
+        assertThat(flowRepository.findById(flow.getId()).orElseThrow().getStep())
+                .isEqualTo(OnboardingFlow.Step.USERNAME_SET);
+    }
+
     // 40 chars but 80 UTF-8 bytes: bcrypt rejects more than 72 bytes, so this must be a 400, not a 500
     @Test
     void passwordOverBcryptByteLimitIsRejected() throws Exception {

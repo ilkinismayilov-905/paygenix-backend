@@ -3097,7 +3097,7 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataVoid"];
                 };
             };
-            /** @description Validation failed */
+            /** @description Validation failed, or unknown document type (VALIDATION_FAILED) */
             400: {
                 headers: {
                     [name: string]: unknown;

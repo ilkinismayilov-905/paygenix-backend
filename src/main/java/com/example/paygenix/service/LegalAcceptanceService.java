@@ -11,11 +11,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /** T-121: which Terms/Privacy versions a user accepted; money moves need the current ones. */
 @Service
 @RequiredArgsConstructor
 public class LegalAcceptanceService {
+
+    private static final Set<String> SUPPORTED_TYPES = Set.of("TERMS", "PRIVACY");
 
     private final LegalDocumentRepository documents;
     private final UserLegalAcceptanceRepository acceptances;
@@ -28,11 +31,17 @@ public class LegalAcceptanceService {
     }
 
     /**
-     * Records the versions the user was shown. Each must be the active one, and together with earlier
-     * acceptances they must cover every active document; otherwise 409 and nothing is recorded.
+     * Records the versions the user was shown. Each must be a known type (400 VALIDATION_FAILED) at the active
+     * version, and together with earlier acceptances they must cover every active document; otherwise 409 and
+     * nothing is recorded.
      */
     @Transactional
     public void accept(Long userId, List<LegalDocumentRef> shown) {
+        for (LegalDocumentRef ref : shown) {
+            if (!SUPPORTED_TYPES.contains(ref.type())) {
+                throw ApiException.validation("type: must be TERMS or PRIVACY");
+            }
+        }
         for (LegalDocumentRef ref : shown) {
             LegalDocument doc = documents.findByTypeAndIsActiveTrue(ref.type())
                     .filter(d -> d.getVersion().equals(ref.version()))

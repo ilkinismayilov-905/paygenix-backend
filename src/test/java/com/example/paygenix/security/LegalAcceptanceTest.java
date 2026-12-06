@@ -61,6 +61,23 @@ class LegalAcceptanceTest extends IntegrationTest {
         assertThat(acceptanceCount(user)).isZero();
     }
 
+    // T-125: unknown document type is client input failure (400 VALIDATION_FAILED), not 409 LEGAL_VERSION_OUTDATED
+    @Test
+    void unknownDocumentTypeAnswersBadRequestAndRecordsNothing() throws Exception {
+        User user = createUserWithoutLegalAcceptance();
+
+        accept(user, "[{\"type\":\"COOKIES\",\"version\":\"1\"}]").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        accept(user, "[{\"type\":\"terms\",\"version\":\"" + activeVersion("TERMS") + "\"}]").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        String mixedWithValid = "[{\"type\":\"TERMS\",\"version\":\"" + activeVersion("TERMS") + "\"},"
+                + "{\"type\":\"COOKIES\",\"version\":\"1\"}]";
+        accept(user, mixedWithValid).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        assertThat(acceptanceCount(user)).isZero();
+    }
+
     @Test
     void aNewVersionMustBeAcceptedAgain() throws Exception {
         User user = createUser();
