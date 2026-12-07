@@ -61,7 +61,7 @@ never change.
 | `MINIO_URL` | `http://storage:8333` (the API's own route, on the compose network) |
 | `MINIO_PUBLIC_URL` | `https://MEDIA_DOMAIN` (what the presigned links in browsers point at) |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | new random values (the storage container takes the same ones) |
-| `MAIL_*` | a real SMTP account (a Gmail app password works for a demo) |
+| `MAIL_*` | a real SMTP account (Resend: `MAIL_HOST=smtp.resend.com`, `MAIL_PORT=587`, `MAIL_USERNAME=resend`, `MAIL_PASSWORD=re_...`, `MAIL_FROM=noreply@yourdomain.com`; or a Gmail app password) |
 | `STRIPE_SECRET_KEY` | `sk_test_...` (Stripe dashboard → Developers → API keys, **test mode**) |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` of a webhook endpoint `https://APP_DOMAIN/api/v1/stripe/webhook` with the events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed` |
 
