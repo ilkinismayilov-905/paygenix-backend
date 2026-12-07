@@ -1,5 +1,6 @@
 package com.example.paygenix.admin;
 
+import com.example.paygenix.cache.CacheNames;
 import com.example.paygenix.entity.ProblemReport;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.enums.ReportStatus;
@@ -9,15 +10,21 @@ import com.example.paygenix.exceptions.NotFoundException;
 import com.example.paygenix.repository.EditProfileRepository;
 import com.example.paygenix.repository.ProblemReportRepository;
 import com.example.paygenix.repository.UserRepository;
+import com.example.paygenix.service.EmailService;
 import com.example.paygenix.service.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Comparator;
 import java.util.Locale;
@@ -34,7 +41,10 @@ public class AdminService {
     private final UserRepository users;
     private final EditProfileRepository profiles;
     private final ProblemReportRepository reports;
+    private final AdminAuditLogRepository auditLogs;
     private final SessionService sessionService;
+    private final EmailService emailService;
+    private final StringRedisTemplate redis;
 
     @Transactional(readOnly = true)
     public AdminPage<AdminUserItem> users(String query, int page, int size) {
@@ -60,6 +70,87 @@ public class AdminService {
         }
         log.info("User {} {} by admin {}", user.getId(), locked ? "locked" : "unlocked", admin.getId());
         return item(user);
+    }
+
+    /**
+     * T-108: changes a user's sign-in email when they cannot access their old inbox. Requires KYC verification,
+     * writes an append-only audit row, revokes all active sessions, and notifies both addresses after commit.
+     */
+    @Transactional
+    @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
+    public AdminUserItem changeEmail(User admin, Long userId, String newEmail, String reason) {
+        String normalized = User.normalizeEmail(newEmail);
+        String trimmedReason = reason == null ? null : reason.trim();
+        if (normalized == null || normalized.isBlank()) {
+            throw ApiException.validation("email: is required");
+        }
+        if (trimmedReason == null || trimmedReason.isBlank()) {
+            throw ApiException.validation("reason: is required");
+        }
+        User user = users.findByIdForUpdate(userId).orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.getId().equals(admin.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_EDIT_SELF", "Change your own email from profile settings");
+        }
+        if (user.getRoles().contains(Role.ADMIN_ROLE)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ADMIN_TARGET", "Admins cannot be modified here");
+        }
+        if (user.getVerificationStatus() != User.VerificationStatus.VERIFIED) {
+            throw new ApiException(HttpStatus.CONFLICT, "KYC_REQUIRED",
+                    "The user's identity must be verified before an admin can change their email");
+        }
+        if (normalized.equals(user.getEmail())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "EMAIL_UNCHANGED", "The new email must differ from the current one");
+        }
+        if (users.existsByEmail(normalized) || users.existsByUsername(normalized)) {
+            throw emailTaken();
+        }
+        String oldEmail = user.getEmail();
+        profiles.findByUserIdForUpdate(userId).ifPresent(profile -> profile.setEmail(normalized));
+        if (user.getProvider() == User.AuthProvider.GOOGLE && user.getPublicUsername().equals(oldEmail)) {
+            user.setUsername(normalized);
+        }
+        user.setEmail(normalized);
+        try {
+            users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw emailTaken();
+        }
+        auditLogs.save(AdminAuditLog.builder()
+                .adminId(admin.getId())
+                .targetUserId(userId)
+                .action("EMAIL_CHANGE")
+                .oldValue(oldEmail)
+                .newValue(normalized)
+                .reason(trimmedReason)
+                .build());
+        sessionService.revokeAll(userId);
+        log.info("Email changed for verified user {} by admin {}", userId, admin.getId());
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    redis.delete("email-change:" + userId);
+                } catch (RuntimeException e) {
+                    log.warn("Could not clear pending email-change key for user {}: {}", userId, e.getClass().getSimpleName());
+                }
+                try {
+                    emailService.sendEmailChanged(oldEmail);
+                } catch (RuntimeException e) {
+                    log.warn("Could not notify old address of user {} after admin email change: {}", userId, e.getClass().getSimpleName());
+                }
+                try {
+                    emailService.sendAdminEmailAssigned(normalized);
+                } catch (RuntimeException e) {
+                    log.warn("Could not notify new address of user {} after admin email change: {}", userId, e.getClass().getSimpleName());
+                }
+            }
+        });
+        return item(user);
+    }
+
+    private static ApiException emailTaken() {
+        return new ApiException(HttpStatus.CONFLICT, "EMAIL_TAKEN", "Email is already taken");
     }
 
     @Transactional(readOnly = true)

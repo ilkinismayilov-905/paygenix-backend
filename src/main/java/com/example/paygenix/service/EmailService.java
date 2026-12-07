@@ -74,4 +74,14 @@ public class EmailService {
                 + signOutAllUrl);
         mailSender.send(message);
     }
+
+    // Sent to the new address after an admin updates a verified user's sign-in email (T-108).
+    public void sendAdminEmailAssigned(String to) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(to);
+        message.setSubject("Paygenix – your new sign-in email is active");
+        message.setText("Paygenix support updated the sign-in email of your verified account to this address and signed out all devices.\n"
+                + "You can now sign in with this email address. If you did not request this, contact Paygenix support right away.");
+        mailSender.send(message);
+    }
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import { signUpViaApi } from '../support/api'
 import { makeAdmin } from '../support/db'
 import { signIn } from '../support/ui'
@@ -44,4 +45,20 @@ test('a user sends an identity document to the private bucket and an admin appro
 
   await userPage.reload()
   await expect(userPage.getByText('We are checking your document.')).toHaveCount(0)
+
+  // T-108: once KYC-verified, an admin can recover the user's email with an audit reason; all sessions are signed out
+  const newEmail = `recovered-${randomUUID().slice(0, 8)}@example.test`
+  await adminPage.goto('/admin/users')
+  await adminPage.getByLabel('Email or username').fill(user.username)
+  await adminPage.getByRole('button', { name: 'Find' }).click()
+  await adminPage.getByRole('button', { name: `Change email of ${user.username}` }).click()
+  const dialog = adminPage.getByRole('dialog', { name: `Change email of @${user.username}` })
+  await dialog.getByLabel('New email').fill(newEmail)
+  await dialog.getByLabel('Audit reason').fill('Lost access to old inbox; passport verified')
+  await dialog.getByRole('button', { name: 'Save email' }).click()
+  await expect(adminPage.getByText(`Email of @${user.username} changed to ${newEmail}.`)).toBeVisible()
+
+  await userPage.reload()
+  await expect(userPage.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await signIn(userPage, { ...user, email: newEmail })
 })

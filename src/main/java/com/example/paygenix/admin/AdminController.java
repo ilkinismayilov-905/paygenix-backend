@@ -62,6 +62,22 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponseData.success(adminService.setLocked(admin, id, false)));
     }
 
+    @Operation(summary = "Change a verified user's email", description = "For account recovery when a KYC-verified user lost access "
+            + "to their previous inbox. Records an append-only audit entry, revokes all active sessions, and notifies both addresses.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Email changed, audit recorded, all sessions revoked"),
+            @ApiResponse(responseCode = "400", description = "Malformed email or blank/overlong reason (VALIDATION_FAILED), or same as current email (EMAIL_UNCHANGED)"),
+            @ApiResponse(responseCode = "403", description = "The user is an admin (ADMIN_TARGET)"),
+            @ApiResponse(responseCode = "404", description = "No such user (NOT_FOUND)"),
+            @ApiResponse(responseCode = "409", description = "Your own account (CANNOT_EDIT_SELF), user's identity is not verified (KYC_REQUIRED), or email already taken (EMAIL_TAKEN)")
+    })
+    @PostMapping("/users/{id}/email")
+    public ResponseEntity<ApiResponseData<AdminUserItem>> changeEmail(@AuthenticationPrincipal User admin,
+                                                                      @PathVariable Long id,
+                                                                      @Valid @RequestBody AdminEmailChangeRequest request) {
+        return ResponseEntity.ok(ApiResponseData.success(adminService.changeEmail(admin, id, request.email(), request.reason())));
+    }
+
     @Operation(summary = "Problem reports by status", description = "Newest first.")
     @GetMapping("/reports")
     public ResponseEntity<ApiResponseData<AdminPage<AdminReportItem>>> reports(

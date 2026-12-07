@@ -2308,6 +2308,88 @@
         } ]
       }
     },
+    "/api/v1/admin/users/{id}/email" : {
+      "post" : {
+        "tags" : [ "Admin: users and reports" ],
+        "summary" : "Change a verified user's email",
+        "description" : "For account recovery when a KYC-verified user lost access to their previous inbox. Records an append-only audit entry, revokes all active sessions, and notifies both addresses.",
+        "operationId" : "changeEmail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminEmailChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Email changed, audit recorded, all sessions revoked",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Malformed email or blank/overlong reason (VALIDATION_FAILED), or same as current email (EMAIL_UNCHANGED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "The user is an admin (ADMIN_TARGET)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such user (NOT_FOUND)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Your own account (CANNOT_EDIT_SELF), user's identity is not verified (KYC_REQUIRED), or email already taken (EMAIL_TAKEN)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
     "/api/v1/admin/stories" : {
       "get" : {
         "tags" : [ "Admin: promo stories" ],
@@ -4490,6 +4572,22 @@
             "$ref" : "#/components/schemas/AdminUserItem"
           }
         }
+      },
+      "AdminEmailChangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email", "reason" ]
       },
       "ApiResponseDataPromoStoryResponse" : {
         "type" : "object",
