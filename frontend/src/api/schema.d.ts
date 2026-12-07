@@ -645,6 +645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a verified user's email
+         * @description For account recovery when a KYC-verified user lost access to their previous inbox. Records an append-only audit entry, revokes all active sessions, and notifies both addresses.
+         */
+        post: operations["changeEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/stories": {
         parameters: {
             query?: never;
@@ -1594,6 +1614,10 @@ export interface components {
             status?: number;
             message?: string;
             data?: components["schemas"]["AdminUserItem"];
+        };
+        AdminEmailChangeRequest: {
+            email: string;
+            reason: string;
         };
         ApiResponseDataPromoStoryResponse: {
             /** Format: date-time */
@@ -3777,6 +3801,68 @@ export interface operations {
                 };
             };
             /** @description Your own account (CANNOT_LOCK_SELF) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+        };
+    };
+    changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminEmailChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Email changed, audit recorded, all sessions revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description Malformed email or blank/overlong reason (VALIDATION_FAILED), or same as current email (EMAIL_UNCHANGED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description The user is an admin (ADMIN_TARGET) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description No such user (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description Your own account (CANNOT_EDIT_SELF), user's identity is not verified (KYC_REQUIRED), or email already taken (EMAIL_TAKEN) */
             409: {
                 headers: {
                     [name: string]: unknown;

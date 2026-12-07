@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { z } from 'zod'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
@@ -7,8 +8,10 @@ import { AdminNav } from './AdminNav'
 import { problemCode } from './money'
 
 type U = components['schemas']['AdminUserItem']
+const MAX_REASON = 500
+const emailCheck = z.string().trim().toLowerCase().max(255).pipe(z.email())
 
-/** Admin: find users by email or username, lock (signs them out everywhere) or unlock them. */
+/** Admin: find users by email or username, lock/unlock them, or change a verified user's email with an audit reason. */
 export default function AdminUsers() {
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
@@ -19,6 +22,15 @@ export default function AdminUsers() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
+  const [emailTarget, setEmailTarget] = useState<U | null>(null)
+  const [newEmail, setNewEmail] = useState('')
+  const [reason, setReason] = useState('')
+  const [emailFieldError, setEmailFieldError] = useState<string | undefined>()
+  const [reasonFieldError, setReasonFieldError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [emailBusy, setEmailBusy] = useState(false)
+  const reasonId = useId()
+
   useEffect(() => {
     let live = true
     void api.GET('/api/v1/admin/users', { params: { query: { query: submitted, size: 50 } } })
@@ -26,6 +38,16 @@ export default function AdminUsers() {
       .catch(() => { if (live) setItems('failed') })
     return () => { live = false }
   }, [submitted, round])
+
+  const openEmail = (u: U) => {
+    setNotice(null)
+    setNewEmail('')
+    setReason('')
+    setEmailFieldError(undefined)
+    setReasonFieldError(null)
+    setEmailError(null)
+    setEmailTarget(u)
+  }
 
   const toggle = async () => {
     if (!target?.id) return
@@ -52,6 +74,59 @@ export default function AdminUsers() {
     }
   }
 
+  const saveEmail = async () => {
+    if (!emailTarget?.id || emailBusy) return
+    setEmailFieldError(undefined)
+    setReasonFieldError(null)
+    setEmailError(null)
+    const parsedEmail = emailCheck.safeParse(newEmail)
+    const trimmedReason = reason.trim()
+    let bad = false
+    if (!parsedEmail.success) {
+      setEmailFieldError(t('signIn.emailInvalid'))
+      bad = true
+    } else if (parsedEmail.data === (emailTarget.email ?? '').toLowerCase()) {
+      setEmailFieldError(t('admin.users.emailUnchanged'))
+      bad = true
+    }
+    if (!trimmedReason) {
+      setReasonFieldError(t('admin.reasonRequired'))
+      bad = true
+    } else if (trimmedReason.length > MAX_REASON) {
+      setReasonFieldError(t('admin.reasonInvalid'))
+      bad = true
+    }
+    if (bad || !parsedEmail.success) return
+
+    setEmailBusy(true)
+    try {
+      const { data, error: problem, response } = await api.POST('/api/v1/admin/users/{id}/email', {
+        params: { path: { id: emailTarget.id } },
+        body: { email: parsedEmail.data, reason: trimmedReason },
+      })
+      if (response.ok && data?.data) {
+        const updated = data.data
+        setItems((list) => (Array.isArray(list) ? list.map((u) => (u.id === updated.id ? updated : u)) : list))
+        setNotice(t('admin.users.emailChanged', { name: updated.username ?? '', email: updated.email ?? parsedEmail.data }))
+        setEmailTarget(null)
+        return
+      }
+      switch (problemCode(problem)) {
+        case 'EMAIL_TAKEN': setEmailFieldError(t('changeEmail.taken')); return
+        case 'EMAIL_UNCHANGED': setEmailFieldError(t('admin.users.emailUnchanged')); return
+        case 'KYC_REQUIRED': setEmailError(t('admin.users.kycRequired')); return
+        case 'CANNOT_EDIT_SELF': setEmailError(t('admin.users.emailSelf')); return
+        case 'ADMIN_TARGET': setEmailError(t('admin.users.emailAdmin')); return
+        case 'VALIDATION_FAILED': setEmailError(t('signUp.invalid')); return
+        default: setEmailError(t('admin.decideFailed'))
+      }
+    } catch {
+      setEmailError(t('admin.decideFailed'))
+    } finally {
+      setEmailBusy(false)
+    }
+  }
+
   return (
     <main className="page">
       <h1>{t('admin.nav.users')}</h1>
@@ -72,11 +147,18 @@ export default function AdminUsers() {
                 title={<>{u.fullName || u.username}{u.status === 'LOCKED' && <> · <strong>{t('admin.users.lockedBadge')}</strong></>}</>}
                 subtitle={`@${u.username ?? ''} · ${u.email ?? ''}${u.verified ? ` · ${t('admin.users.verified')}` : ''}${u.roles?.includes('ADMIN_ROLE') ? ` · ${t('admin.users.adminBadge')}` : ''}`}
                 trailing={u.roles?.includes('ADMIN_ROLE') ? undefined : (
-                  <Button size="sm" variant={u.status === 'LOCKED' ? 'secondary' : 'danger'}
-                    aria-label={t(u.status === 'LOCKED' ? 'admin.users.unlockOne' : 'admin.users.lockOne', { name: u.username ?? '' })}
-                    onClick={() => { setError(null); setNotice(null); setTarget(u) }}>
-                    {t(u.status === 'LOCKED' ? 'admin.users.unlock' : 'admin.users.lock')}
-                  </Button>
+                  <div className="transfer-actions">
+                    <Button size="sm" variant="secondary"
+                      aria-label={t('admin.users.emailOne', { name: u.username ?? '' })}
+                      onClick={() => openEmail(u)}>
+                      {t('admin.users.email')}
+                    </Button>
+                    <Button size="sm" variant={u.status === 'LOCKED' ? 'secondary' : 'danger'}
+                      aria-label={t(u.status === 'LOCKED' ? 'admin.users.unlockOne' : 'admin.users.lockOne', { name: u.username ?? '' })}
+                      onClick={() => { setError(null); setNotice(null); setTarget(u) }}>
+                      {t(u.status === 'LOCKED' ? 'admin.users.unlock' : 'admin.users.lock')}
+                    </Button>
+                  </div>
                 )} />
             ))}
           </List>
@@ -91,6 +173,34 @@ export default function AdminUsers() {
         </>}>
         {error && <Alert tone="danger" title={error} />}
         <p>{t(target?.status === 'LOCKED' ? 'admin.users.unlockBody' : 'admin.users.lockBody')}</p>
+      </Dialog>
+      <Dialog open={emailTarget !== null} onClose={() => setEmailTarget(null)} dismissable={!emailBusy}
+        title={t('admin.users.emailTitle', { name: emailTarget?.username ?? '' })}
+        actions={<>
+          <Button variant="secondary" disabled={emailBusy} onClick={() => setEmailTarget(null)}>{t('sessions.keep')}</Button>
+          <Button type="submit" form="admin-email-form" loading={emailBusy}>{t('admin.users.emailSubmit')}</Button>
+        </>}>
+        <form id="admin-email-form" className="auth-form" onSubmit={(e) => { e.preventDefault(); void saveEmail() }} noValidate>
+          {emailError && <Alert tone="danger" title={emailError} />}
+          {emailTarget && !emailTarget.verified && !emailError && <Alert tone="warning" title={t('admin.users.kycRequired')} />}
+          <p>{t('admin.users.emailBody')}</p>
+          <p className="muted">{t('admin.users.emailCurrent', { email: emailTarget?.email ?? '' })}</p>
+          <TextField label={t('admin.users.emailNew')} type="email" autoComplete="off" maxLength={255}
+            value={newEmail} error={emailFieldError}
+            onChange={(e) => { setNewEmail(e.target.value); setEmailFieldError(undefined) }} />
+          <div className={['field', reasonFieldError && 'field-invalid'].filter(Boolean).join(' ')}>
+            <label htmlFor={reasonId} className="field-label">{t('admin.users.emailReason')}</label>
+            <div className="field-control field-control-area">
+              <textarea id={reasonId} rows={3} maxLength={MAX_REASON} value={reason}
+                aria-invalid={reasonFieldError ? true : undefined}
+                aria-describedby={`${reasonId}-${reasonFieldError ? 'error' : 'hint'}`}
+                onChange={(e) => { setReason(e.target.value); setReasonFieldError(null) }} />
+            </div>
+            {reasonFieldError
+              ? <p id={`${reasonId}-error`} className="field-error">{reasonFieldError}</p>
+              : <p id={`${reasonId}-hint`} className="field-hint">{t('admin.users.emailReasonHint')}</p>}
+          </div>
+        </form>
       </Dialog>
     </main>
   )
