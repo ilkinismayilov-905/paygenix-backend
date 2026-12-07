@@ -95,6 +95,12 @@ load.
 
 Open the extra port as well: `ufw allow 8443/tcp`.
 
+If ports `80` and `443` are already bound by another site on the same server, serve the app on `:8443` and storage on
+`:8444` instead: set `APP_HOST=<IP>`, `APP_DOMAIN=<IP>:8443`, `MEDIA_DOMAIN=<IP>:8444`, `CADDY_HTTP_PORT=127.0.0.1:8089`,
+`CADDY_HTTPS_PORT=8443`, `CADDY_APP_PORT=8443`, `CADDY_MEDIA_PORT=8444`, `APP_BASE_URL` / `APP_WEB_URL` / `FRONTEND_URL`
+/ `CORS_ALLOWED_ORIGINS=https://<IP>:8443`, and `MINIO_PUBLIC_URL=https://<IP>:8444` (`ufw allow 8443,8444/tcp` and
+`ufw allow 8443/udp`).
+
 What does not work until there is a domain:
 - **Google sign-in:** Google accepts no IP address as a redirect URI.
 - **Stripe webhooks:** Stripe wants a certificate it trusts, so top-ups are never credited. Leave the Stripe keys
