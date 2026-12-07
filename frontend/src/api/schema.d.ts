@@ -1848,6 +1848,11 @@ export interface components {
             /** Format: int64 */
             cardId?: number;
             last4?: string;
+            /**
+             * @description For TRANSFER entries, the other card's last 4 digits; null otherwise
+             * @example 4455
+             */
+            counterpartyLast4?: string;
             /** @enum {string} */
             kind?: "TRANSFER" | "PAYMENT" | "CASHBACK" | "TOP_UP" | "OPENING_BALANCE" | "PAYMENT_RELEASE";
             /**

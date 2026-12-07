@@ -20,7 +20,7 @@ All `/api/v1/**` calls except the public ones need `Authorization: Bearer <acces
 |---|---|---|
 | App shell (header, nav, sign-out) | — | `GET /api/v1/auth/me`; sign-out: `GET /api/v1/auth/sessions` → `DELETE /api/v1/auth/sessions/{id}` of the `current` one |
 | Set first PIN (Google users) | `/pin/setup` | `POST /api/v1/user/pin` {pin} (409 PIN_ALREADY_SET); transfer/pay link here on 403 PIN_NOT_SET and come back (router state `from`); email change will too |
-| Dashboard | `/` | `GET /api/v1/cards/me` (masked number, `displayAmount` + `currency`), `GET /api/v1/cards/me/activity?page=&size=` (newest first, `hasNext`), `GET /api/v1/stories/feed` (promo row, hidden when empty or on error) |
+| Dashboard | `/` | `GET /api/v1/cards/me` (masked number, `displayAmount` + `currency`), `GET /api/v1/cards/me/activity?page=&size=` (newest first, `hasNext`, transfer rows include `counterpartyLast4`), `GET /api/v1/stories/feed` (promo row, hidden when empty or on error) |
 | Cards list | `/cards` | `GET /api/v1/cards/me`, `POST /api/v1/cards` (issue virtual card; the full number is shown only in this response) |
 | Card detail | `/cards/:id` | `GET /api/v1/cards/{id}`, `GET /api/v1/cards/me/activity?cardId=`, `DELETE /api/v1/cards/{id}` (409 CARD_HAS_BALANCE) |
 | Transfer | `/transfer` | `GET /api/v1/fees` (fee and total shown as typed), `POST /api/v1/transfer` {fromCardId, toCardNumber, amount, pin} with `Idempotency-Key`, response has `currency`; 403 INVALID_PIN, 429 PIN_LOCKED + Retry-After, 409 INSUFFICIENT_BALANCE / RESOURCE_BUSY (retry with the same key), 422 IDEMPOTENCY_KEY_REUSED |
@@ -55,7 +55,7 @@ All `/api/v1/**` calls except the public ones need `Authorization: Bearer <acces
 
 | Gap | Effect | Task |
 |---|---|---|
-| A user cannot list their own transfers, payments or transactions: `GET /api/v1/transfer`, `/api/v1/transaction`, `/api/v1/payment/history` are admin-only | no activity list on dashboard or card detail | closed by T-073: `GET /api/v1/cards/me/activity` (ledger entries, no counterparty yet) |
+| A user cannot list their own transfers, payments or transactions: `GET /api/v1/transfer`, `/api/v1/transaction`, `/api/v1/payment/history` are admin-only | no activity list on dashboard or card detail | closed by T-073 & T-128: `GET /api/v1/cards/me/activity` (ledger entries, with transfer `counterpartyLast4`) |
 | No way to fund a card | — | closed by T-064: Stripe Checkout top-up, credited by the signed webhook (needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) |
 | Transfer and payment took the full 16-digit `fromCardNumber` | — | closed by T-112: `fromCardId` |
 | No endpoint to read one's own profile (`GET /api/v1/profile` is admin-only, `/api/v1/auth/me` has only id, username, roles) | profile form cannot be prefilled | T-113 |

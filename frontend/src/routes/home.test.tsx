@@ -102,3 +102,18 @@ test('a failed activity load shows the error state too', async () => {
   renderHome()
   expect(await screen.findByText('Could not load your cards and activity.')).toBeInTheDocument()
 })
+
+test('transfers show to/from counterparty last4 when present', async () => {
+  activity = () => ok({
+    items: [
+      { ...item(2, '-10.20'), counterpartyLast4: '4455' },
+      { ...item(1, '8.00'), counterpartyLast4: '9911' },
+    ],
+    page: 0, size: 20, hasNext: false,
+  })
+  renderHome()
+  expect(await screen.findByText('Transfer to •••• 4455')).toBeInTheDocument()
+  expect(screen.getByText('Transfer from •••• 9911')).toBeInTheDocument()
+  expect(screen.getByText('Transfer to card ending in 4455')).toBeInTheDocument()
+  expect(screen.getByText('Transfer from card ending in 9911')).toBeInTheDocument()
+})

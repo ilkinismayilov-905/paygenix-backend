@@ -18,6 +18,8 @@ test('transfer to another user: the fee is shown before sending and both balance
 
   await expect(page.getByRole('heading', { name: 'Money sent' })).toBeVisible()
   await expect(page.getByText(`To the card ending in ${to.slice(-4)}`)).toBeVisible()
+  await page.getByRole('link', { name: 'Back to home' }).click()
+  await expect(page.getByText(`Transfer to •••• ${to.slice(-4)}`)).toBeVisible()
   expect((await cardsOf(sender))[0].amount).toBe('89.29')
   expect((await cardsOf(receiver))[0].amount).toBe('10.50')
 })

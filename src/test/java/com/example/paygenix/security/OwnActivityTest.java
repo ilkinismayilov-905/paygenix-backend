@@ -38,14 +38,17 @@ class OwnActivityTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].currency").value("AZN"))
                 .andExpect(jsonPath("$.data.items[0].createdAt").value(startsWith("20")))
                 .andExpect(jsonPath("$.data.items[0].last4").value(from.substring(12)))
+                .andExpect(jsonPath("$.data.items[0].counterpartyLast4").value(to.substring(12)))
                 .andExpect(jsonPath("$.data.items[1].kind").value("TOP_UP"))
                 .andExpect(jsonPath("$.data.items[1].amount").value("100.00"))
+                .andExpect(jsonPath("$.data.items[1].counterpartyLast4").doesNotExist())
                 .andExpect(jsonPath("$.data.hasNext").value(false));
 
         activity(receiver, "").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
                 .andExpect(jsonPath("$.data.items[0].amount").value("10.00"))
-                .andExpect(jsonPath("$.data.items[0].cardId").value(cardOf(to).getId()));
+                .andExpect(jsonPath("$.data.items[0].cardId").value(cardOf(to).getId()))
+                .andExpect(jsonPath("$.data.items[0].counterpartyLast4").value(from.substring(12)));
     }
 
     @Test
@@ -94,6 +97,19 @@ class OwnActivityTest extends IntegrationTest {
                 .andExpect(status().isOk());
 
         activity(owner, "").andExpect(jsonPath("$.data.items", hasSize(2)));
+
+        // a closed counterparty card still shows its last4 on earlier transfers (native SQL ignores @SQLRestriction)
+        User receiver = createUser();
+        String to = issueCard(receiver, "AZN");
+        Cards receiverCard = cardOf(to);
+        User sender = createUser();
+        String from = issueCard(sender, "AZN");
+        setBalance(from, "20.00");
+        transfer(sender, from, to, "5.00").andExpect(status().isOk());
+        setBalance(receiverCard, "0.00");
+        mockMvc.perform(delete("/api/v1/cards/" + receiverCard.getId()).header("Authorization", bearer(receiver)))
+                .andExpect(status().isOk());
+        activity(sender, "").andExpect(jsonPath("$.data.items[0].counterpartyLast4").value(to.substring(12)));
     }
 
     @Test

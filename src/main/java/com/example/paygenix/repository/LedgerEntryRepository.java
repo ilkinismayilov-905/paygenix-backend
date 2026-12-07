@@ -18,7 +18,16 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
 
     // Native SQL on purpose: closed cards are hidden from JPQL (@SQLRestriction) but their history stays the owner's.
     @Query(value = """
-            SELECT e.id AS "id", c.id AS "cardId", c.last4 AS "last4", e.kind AS "kind", e.amount AS "amount",
+            SELECT e.id AS "id", c.id AS "cardId", c.last4 AS "last4",
+                   CASE WHEN e.kind = 'TRANSFER' THEN (
+                       SELECT oc.last4
+                       FROM ledger_entries oe
+                       JOIN ledger_accounts oa ON oa.id = oe.account_id
+                       JOIN cards oc ON oc.id = oa.card_id
+                       WHERE oe.tx_id = e.tx_id AND oe.id <> e.id
+                       LIMIT 1
+                   ) END AS "counterpartyLast4",
+                   e.kind AS "kind", e.amount AS "amount",
                    e.currency AS "currency", e.created_at AS "createdAt"
             FROM ledger_entries e
             JOIN ledger_accounts a ON a.id = e.account_id
@@ -31,6 +40,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
         Long getId();
         Long getCardId();
         String getLast4();
+        String getCounterpartyLast4();
         String getKind();
         BigDecimal getAmount();
         String getCurrency();

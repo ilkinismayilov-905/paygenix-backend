@@ -99,7 +99,7 @@ public class CardService {
         Slice<LedgerEntryRepository.ActivityRow> rows =
                 ledgerEntryRepository.findActivity(owner.getId(), cardId, PageRequest.of(page, size));
         List<ActivityItem> items = rows.map(r -> new ActivityItem(r.getId(), r.getCardId(), r.getLast4(),
-                LedgerKind.valueOf(r.getKind()), r.getAmount().toPlainString(),
+                r.getCounterpartyLast4(), LedgerKind.valueOf(r.getKind()), r.getAmount().toPlainString(),
                 Currency.valueOf(r.getCurrency()), r.getCreatedAt())).getContent();
         return new ActivityPage(items, page, size, page < MAX_ACTIVITY_PAGE && rows.hasNext());
     }
