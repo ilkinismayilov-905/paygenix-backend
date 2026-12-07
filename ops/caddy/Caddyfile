@@ -5,8 +5,8 @@
 # Without a domain (T-147): APP_DOMAIN=<server IP>, MEDIA_DOMAIN=<server IP>:8443 and ACME_EMAIL=internal. Caddy then
 # signs the certificate with its own CA, which browsers warn about until it is accepted (once per address).
 {
-	# browsers send no server name for an IP address; this picks the certificate (no effect with a domain)
-	default_sni {$APP_DOMAIN}
+	# browsers send no server name for an IP address; APP_HOST is the bare IP/name without :port (no effect with a domain)
+	default_sni {$APP_HOST}
 }
 
 # the app: frontend, same-origin /api and the Google sign-in round trip (nginx in paygenix-web)
