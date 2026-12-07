@@ -58,7 +58,7 @@ test('a user sends an identity document to the private bucket and an admin appro
   await dialog.getByRole('button', { name: 'Save email' }).click()
   await expect(adminPage.getByText(`Email of @${user.username} changed to ${newEmail}.`)).toBeVisible()
 
-  await userPage.reload()
+  await userPage.goto('/')
   await expect(userPage.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await signIn(userPage, { ...user, email: newEmail })
 })
