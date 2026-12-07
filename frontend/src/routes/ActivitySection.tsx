@@ -8,6 +8,17 @@ const kindLabel: Record<string, MessageKey> = {
 }
 const when = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
 
+function activityTitle(a: { kind?: string; amount?: string; counterpartyLast4?: string }) {
+  if (a.kind === 'TRANSFER' && a.counterpartyLast4) {
+    const out = a.amount?.startsWith('-')
+    return <>
+      <span aria-hidden="true">{t(out ? 'home.kind.TRANSFER_TO' : 'home.kind.TRANSFER_FROM', { last4: a.counterpartyLast4 })}</span>
+      <span className="sr-only">{t(out ? 'home.kind.TRANSFER_TO_SR' : 'home.kind.TRANSFER_FROM_SR', { last4: a.counterpartyLast4 })}</span>
+    </>
+  }
+  return t(kindLabel[a.kind ?? ''] ?? 'home.kind.OTHER')
+}
+
 /** The "Recent activity" section; the caller shows the error state when items is 'failed'. */
 export function ActivitySection({ activity }: { activity: ReturnType<typeof useActivity> }) {
   const { items, hasMore, moreBusy, moreFailed, loadMore } = activity
@@ -21,7 +32,7 @@ export function ActivitySection({ activity }: { activity: ReturnType<typeof useA
       ) : (
         <List>
           {items.map((a) => (
-            <ListRow key={a.id} title={t(kindLabel[a.kind ?? ''] ?? 'home.kind.OTHER')}
+            <ListRow key={a.id} title={activityTitle(a)}
               subtitle={<>
                 <span aria-hidden="true">•••• {a.last4}</span>
                 <span className="sr-only">{t('home.cardEnding', { last4: a.last4 ?? '' })}</span>

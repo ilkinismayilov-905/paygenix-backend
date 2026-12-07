@@ -5125,6 +5125,11 @@
           "last4" : {
             "type" : "string"
           },
+          "counterpartyLast4" : {
+            "type" : "string",
+            "description" : "For TRANSFER entries, the other card's last 4 digits; null otherwise",
+            "example" : 4455
+          },
           "kind" : {
             "type" : "string",
             "enum" : [ "TRANSFER", "PAYMENT", "CASHBACK", "TOP_UP", "OPENING_BALANCE", "PAYMENT_RELEASE" ]
