@@ -62,8 +62,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-158 | The photo of an identity document is deleted 30 days after its review, the decision stays (`Housekeeping.purgeIdentityDocuments`); privacy text version 2 names all stored personal data, so every user accepts it before the next transfer or payment; cached legal texts are cleared on start; V24 |
 | T-159 | Locking and unlocking an account needs a reason and goes to the append-only audit log with the admin, like an email change; V25 |
 | T-160 | The API container runs as a non-root user without capabilities; CI builds the production image and checks that (`api-image`); the deploy workflow takes only commits of `main` with green CI, uses plain ssh with a pinned host key instead of third-party actions, and leaves the server's `.env` alone |
+| T-161 | Setting the first PIN of a Google account mails the owner, with the same sign-out-everywhere link as a PIN change |
 
-New tasks are numbered from T-161 on.
+New tasks are numbered from T-162 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

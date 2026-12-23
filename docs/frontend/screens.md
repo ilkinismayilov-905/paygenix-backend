@@ -20,7 +20,7 @@ All `/api/v1/**` calls except the public ones need `Authorization: Bearer <acces
 | Screen | Route | API |
 |---|---|---|
 | App shell (header, nav, sign-out) | — | `GET /api/v1/auth/me`; sign-out: `GET /api/v1/auth/sessions` → `DELETE /api/v1/auth/sessions/{id}` of the `current` one |
-| Set first PIN (Google users) | `/pin/setup` | `POST /api/v1/user/pin` {pin} (409 PIN_ALREADY_SET); transfer/pay link here on 403 PIN_NOT_SET and come back (router state `from`); email change will too |
+| Set first PIN (Google users) | `/pin/setup` | `POST /api/v1/user/pin` {pin}, mails the owner a sign-out-everywhere link (409 PIN_ALREADY_SET); transfer/pay link here on 403 PIN_NOT_SET and come back (router state `from`); email change will too |
 | Dashboard | `/` | `GET /api/v1/cards/me` (masked number, `displayAmount` + `currency`), `GET /api/v1/cards/me/activity?page=&size=` (newest first, `hasNext`, transfer rows include `counterpartyLast4`), `GET /api/v1/stories/feed` (promo row, hidden when empty or on error) |
 | Cards list | `/cards` | `GET /api/v1/cards/me`, `POST /api/v1/cards` (issue virtual card; the full number is shown only in this response; 409 CARD_LIMIT at 10 open cards, 429 CARD_ISSUE_LIMIT + Retry-After after 20 a day) |
 | Card detail | `/cards/:id` | `GET /api/v1/cards/{id}`, `GET /api/v1/cards/me/activity?cardId=`, `DELETE /api/v1/cards/{id}` (409 CARD_HAS_BALANCE) |

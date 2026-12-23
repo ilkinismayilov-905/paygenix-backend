@@ -119,7 +119,7 @@ export interface paths {
         put?: never;
         /**
          * Set the first transaction PIN
-         * @description For Google accounts, which are created without a PIN. Payments and transfers answer 403 PIN_NOT_SET until it is set.
+         * @description For Google accounts, which are created without a PIN. Payments and transfers answer 403 PIN_NOT_SET until it is set. Mails the owner a link that signs out every device.
          */
         post: operations["setFirstPin"];
         delete?: never;

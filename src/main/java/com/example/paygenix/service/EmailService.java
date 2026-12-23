@@ -59,6 +59,15 @@ public class EmailService {
                         + signOutAllUrl);
     }
 
+    // Sent when an account without a PIN gets its first one (T-161), with the same one-time link.
+    public void sendFirstPinSet(String to, String signOutAllUrl) {
+        send(to, "Paygenix – a PIN was set on your account",
+                "Your Paygenix account now has a transaction PIN. It confirms transfers and payments.\n"
+                        + "If this was not you, sign out every device right away:\n"
+                        + signOutAllUrl + "\n"
+                        + "Then secure your Google account, sign in again and choose \"Forgot PIN?\" to replace the PIN.");
+    }
+
     // Sent to the new address after an admin updates a verified user's sign-in email (T-108).
     public void sendAdminEmailAssigned(String to) {
         send(to, "Paygenix – your new sign-in email is active",

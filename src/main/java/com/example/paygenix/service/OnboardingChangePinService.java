@@ -6,6 +6,7 @@ import com.example.paygenix.entity.OnboardingChangePin;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.exceptions.NotFoundException;
+import com.example.paygenix.exceptions.PinAlreadySetException;
 import com.example.paygenix.exceptions.PinRejectedException;
 import com.example.paygenix.repository.OnboardingChangePinRepository;
 import com.example.paygenix.repository.UserRepository;
@@ -51,6 +52,22 @@ public class OnboardingChangePinService {
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
+
+    // Google accounts start without a PIN (decision #12); the first one is set here, by a signed-in session alone, so
+    // the owner is told (T-161).
+    @Transactional
+    public void setFirstPin(Long userId, String pin) {
+        User user = userRepo.findByIdForUpdate(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.getPinHash() != null) {
+            throw new PinAlreadySetException();
+        }
+        user.setPinHash(encoder.encode(pin));
+        log.info("First PIN set for user {}", userId);
+        String email = user.getEmail();
+        backgroundMail.sendAfterCommit("the first-PIN notice for user " + userId,
+                () -> emailService.sendFirstPinSet(email, signOutAllUrl(userId)));
+    }
 
     // T-139: normal PIN change proves knowledge of the current PIN (sharing the payment attempt lockout).
     @Transactional
@@ -206,13 +223,15 @@ public class OnboardingChangePinService {
     }
 
     private void notifyPinChangedAfterCommit(Long userId, String email) {
-        backgroundMail.sendAfterCommit("the PIN-changed alert for user " + userId, () -> {
-            String url = UriComponentsBuilder.fromUriString(frontendUrl)
-                    .path("/security/sign-out")
-                    .queryParam("token", sessionService.issueSignOutAllToken(userId))
-                    .build().toUriString();
-            emailService.sendPinChanged(email, url);
-        });
+        backgroundMail.sendAfterCommit("the PIN-changed alert for user " + userId,
+                () -> emailService.sendPinChanged(email, signOutAllUrl(userId)));
+    }
+
+    private String signOutAllUrl(Long userId) {
+        return UriComponentsBuilder.fromUriString(frontendUrl)
+                .path("/security/sign-out")
+                .queryParam("token", sessionService.issueSignOutAllToken(userId))
+                .build().toUriString();
     }
 
     // SEC-20: only the user who started the flow may continue it, and only for FLOW_TTL

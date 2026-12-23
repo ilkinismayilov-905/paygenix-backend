@@ -10,6 +10,7 @@ import com.example.paygenix.entity.User;
 import jakarta.validation.Valid;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.response.UserResponse;
+import com.example.paygenix.service.OnboardingChangePinService;
 import com.example.paygenix.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,6 +39,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final OnboardingChangePinService changePinService;
     private final PasswordService passwordService;
 
     @Operation(
@@ -57,7 +59,8 @@ public class UserController {
     }
 
     @Operation(summary = "Set the first transaction PIN",
-            description = "For Google accounts, which are created without a PIN. Payments and transfers answer 403 PIN_NOT_SET until it is set.")
+            description = "For Google accounts, which are created without a PIN. Payments and transfers answer 403 PIN_NOT_SET until it is set. "
+                    + "Mails the owner a link that signs out every device.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "PIN set"),
             @ApiResponse(responseCode = "400", description = "PIN is not 6 digits"),
@@ -66,7 +69,7 @@ public class UserController {
     @PostMapping("/pin")
     public ResponseEntity<ApiResponseData<Void>> setFirstPin(@AuthenticationPrincipal User user,
                                                              @Valid @RequestBody SetPinRequest request) {
-        userService.setFirstPin(user.getId(), request.pin());
+        changePinService.setFirstPin(user.getId(), request.pin());
         return ResponseEntity.ok(ApiResponseData.success(null));
     }
 
