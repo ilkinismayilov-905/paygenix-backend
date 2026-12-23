@@ -53,8 +53,10 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-150 | Postgres and Redis published on loopback only; Caddy's ports configurable for a server where 80/443 are taken |
 | T-151 | `MAIL_FROM` sender address (Resend SMTP) |
 | T-152 | Dependency advisories that failed the CI scan: Spring Boot 4.0.11 (with Tomcat 11.0.30), vite 8.3.7, parse5 8.1.1 |
+| T-149 | Audit of `main` (security, money, frontend, deploy). The ranked findings went to the owner in chat; each fix is its own task from T-153 on |
+| T-153 | A phone payment's hold is returned or paid out exactly once when confirms, retries and reconciliation overlap: settle and release re-read the flow under its lock; `spring.jpa.open-in-view=false`, so waiting for the operator, Stripe or storage holds no database connection |
 
-New tasks are numbered from T-153 on.
+New tasks are numbered from T-154 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 
@@ -72,8 +74,8 @@ Done in PR #111 without a task id (number them if the old list had them):
 
 ## Next (open)
 
-1. **T-149: redo the audit** of the current `main`. Not started; its scope is not recorded here, so confirm it with the
-   owner first.
+1. **Fixes from the T-149 audit**, one PR each, in the order agreed with the owner. This repo is public: an open
+   security finding is not described here, only its fix once merged. A new session asks the owner for the list.
 2. **T-148: history cleanup** — **blocked: needs the owner's separate, explicit approval.** Never start it as part of
    another task.
 3. **Deploy (M11)** — **blocked: needs a server (SSH access), Stripe test keys and the Google OAuth client from the
