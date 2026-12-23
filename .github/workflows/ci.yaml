@@ -73,6 +73,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: ./nginx/test-access-log.sh
 
   # Playwright against the real stack (e2e/): the API jar, the production frontend build behind `vite preview`
   # (same-origin /api proxy), Postgres, Redis, Mailpit for the emailed codes and SeaweedFS for uploads. Dummy values only.
