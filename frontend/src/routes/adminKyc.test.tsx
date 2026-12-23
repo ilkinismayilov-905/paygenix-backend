@@ -113,3 +113,10 @@ test('a photo that fails to load offers a new link', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByAltText('Identity document of Person 1')).toBeInTheDocument()
 })
+
+test('a reviewed submission whose photo was deleted says so and offers no retry', async () => {
+  detail = () => ok({ ...item(1, { status: 'APPROVED', reviewedAt: '2026-11-06T11:00:00Z' }), documentUrl: null, documentDeleted: true })
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/admin/kyc/1'] })} />)
+  expect(await screen.findByText('The photo was deleted 30 days after the review.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})

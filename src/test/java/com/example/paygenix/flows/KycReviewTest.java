@@ -3,14 +3,17 @@ package com.example.paygenix.flows;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.enums.Role;
 import com.example.paygenix.service.EmailService;
+import com.example.paygenix.service.Housekeeping;
 import com.example.paygenix.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
@@ -24,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.timeout;
@@ -41,6 +45,7 @@ class KycReviewTest extends IntegrationTest {
 
     @MockitoBean MinioClient minio;
     @MockitoBean EmailService emailService;
+    @Autowired Housekeeping housekeeping;
 
     @BeforeEach
     void presign() throws Exception {
@@ -240,5 +245,74 @@ class KycReviewTest extends IntegrationTest {
         String body = kycOf(createUser()).andReturn().getResponse().getContentAsString();
         assertThat((String) JsonPath.read(body, "$.data.status")).isEqualTo("NOT_SUBMITTED");
         verify(emailService, never()).sendKycDecision(anyString(), eq(true), any());
+    }
+
+    // T-158: the photo is personal data and has no use after the review; the decision itself stays
+    @Test
+    void thePhotoIsDeletedThirtyDaysAfterTheReview() throws Exception {
+        User admin = createUser(Role.ADMIN_ROLE);
+        Long old = reviewed(admin, "31 days");
+        Long recent = reviewed(admin, "29 days");
+        User waiting = createUser();
+        submit(waiting, photo("image/jpeg", 100)).andExpect(status().isCreated());
+        jdbc.update("UPDATE kyc_submissions SET submitted_at = now() - interval '90 days' WHERE user_id = ?", waiting.getId());
+        String key = keyOf(old);
+
+        housekeeping.purgeIdentityDocuments();
+
+        ArgumentCaptor<RemoveObjectArgs> removed = ArgumentCaptor.forClass(RemoveObjectArgs.class);
+        verify(minio).removeObject(removed.capture());
+        assertThat(removed.getValue().bucket()).isEqualTo("kyc");
+        assertThat(removed.getValue().object()).isEqualTo(key);
+        assertThat(keyOf(old)).isNull();
+        assertThat(keyOf(recent)).isNotNull();
+        assertThat(keyOf(pendingIdOf(waiting))).isNotNull();
+        mockMvc.perform(get("/api/v1/admin/kyc/{id}", old).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.documentDeleted").value(true))
+                .andExpect(jsonPath("$.data.documentUrl").value(org.hamcrest.Matchers.nullValue()));
+        mockMvc.perform(get("/api/v1/admin/kyc/{id}", recent).header("Authorization", bearer(admin)))
+                .andExpect(jsonPath("$.data.documentDeleted").value(false));
+    }
+
+    @Test
+    void aPhotoTheStorageDidNotDeleteIsTriedAgain() throws Exception {
+        Long id = reviewed(createUser(Role.ADMIN_ROLE), "31 days");
+        doThrow(new RuntimeException("storage down")).doNothing().when(minio).removeObject(any());
+
+        housekeeping.purgeIdentityDocuments();
+        assertThat(keyOf(id)).isNotNull();
+
+        housekeeping.purgeIdentityDocuments();
+        assertThat(keyOf(id)).isNull();
+    }
+
+    @Test
+    void onePhotoThatCannotBeDeletedDoesNotKeepTheOthers() throws Exception {
+        User admin = createUser(Role.ADMIN_ROLE);
+        Long stuck = reviewed(admin, "40 days");
+        Long next = reviewed(admin, "35 days");
+        doThrow(new RuntimeException("refused")).doNothing().when(minio).removeObject(any());
+
+        housekeeping.purgeIdentityDocuments();
+
+        assertThat(keyOf(stuck)).isNotNull();
+        assertThat(keyOf(next)).isNull();
+        housekeeping.purgeIdentityDocuments(); // leaves nothing old behind for the other tests
+    }
+
+    private Long reviewed(User admin, String ago) throws Exception {
+        User user = createUser();
+        submit(user, photo("image/jpeg", 100)).andExpect(status().isCreated());
+        Long id = pendingIdOf(user);
+        mockMvc.perform(post("/api/v1/admin/kyc/{id}/reject", id).header("Authorization", bearer(admin))
+                .contentType("application/json").content("{\"reason\":\"Blurred\"}")).andExpect(status().isOk());
+        jdbc.update("UPDATE kyc_submissions SET reviewed_at = now() - ?::interval WHERE id = ?", ago, id);
+        return id;
+    }
+
+    private String keyOf(Long id) {
+        return jdbc.queryForObject("SELECT document_key FROM kyc_submissions WHERE id = ?", String.class, id);
     }
 }

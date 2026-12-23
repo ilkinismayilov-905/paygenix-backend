@@ -59,8 +59,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-155 | Forgot password (`/reset-password`: emailed code, same answer for every email, signs out every device) and change password (`/settings/password`: current password, signs out the other devices). For 24 hours after a reset a forgotten PIN cannot be recovered (`PIN_RECOVERY_ON_HOLD`), so a stolen mailbox alone never yields the PIN. Code mails share one limiter (`RateLimiter`, `CODE_MAIL_IP_MAX`) |
 | T-156 | At most 10 open cards (`CARD_LIMIT`), 20 new cards a day (`CARD_ISSUE_LIMIT`) and 10 problem reports a day (`PROBLEM_REPORT_LIMIT`) per user |
 | T-157 | A transfer commission is at least 0.01 while the rate is above zero, on the server and in the shown fee, so splitting a transfer no longer avoids it |
+| T-158 | The photo of an identity document is deleted 30 days after its review, the decision stays (`Housekeeping.purgeIdentityDocuments`); privacy text version 2 names all stored personal data, so every user accepts it before the next transfer or payment; cached legal texts are cleared on start; V24 |
 
-New tasks are numbered from T-158 on.
+New tasks are numbered from T-159 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

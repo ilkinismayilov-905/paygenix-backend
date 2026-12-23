@@ -29,6 +29,8 @@ class RedisCacheTest extends IntegrationTest {
     @Autowired CacheManager cacheManager;
     @Autowired StringRedisTemplate redis;
 
+    @Autowired org.springframework.context.ApplicationContext applicationContext;
+
     @Test
     void partialProfileUpdateSucceedsAndRefreshesTheCachedList() throws Exception {
         User user = createUser();
@@ -106,5 +108,18 @@ class RedisCacheTest extends IntegrationTest {
     // T-085: cached entries expire with the configured TTL (-1 would mean none)
     private void assertExpiresWithin(String key, long maxSeconds) {
         assertThat(redis.getExpire(key)).isBetween(maxSeconds - 60, maxSeconds);
+    }
+
+    // T-158: a deploy that publishes a new version must not keep showing the old text, which can no longer be accepted
+    @Test
+    void aStartForgetsCachedLegalTexts() throws Exception {
+        cacheManager.getCache(CacheNames.LEGAL_DOCUMENT_BY_TYPE).put("PRIVACY",
+                new com.example.paygenix.dto.response.LegalDocumentResponse("PRIVACY", "stale", java.time.LocalDate.now(), "Old text"));
+
+        applicationContext.publishEvent(new org.springframework.boot.context.event.ApplicationReadyEvent(
+                new org.springframework.boot.SpringApplication(), new String[0],
+                (org.springframework.context.ConfigurableApplicationContext) applicationContext, java.time.Duration.ZERO));
+
+        assertThat(cacheManager.getCache(CacheNames.LEGAL_DOCUMENT_BY_TYPE).get("PRIVACY")).isNull();
     }
 }

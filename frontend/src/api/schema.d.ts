@@ -1737,6 +1737,7 @@ export interface components {
             reviewedAt?: string;
             rejectionReason?: string;
             documentUrl?: string;
+            documentDeleted?: boolean;
         };
         ReportStatusRequest: {
             /** @enum {string} */

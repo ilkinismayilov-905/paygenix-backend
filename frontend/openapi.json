@@ -4932,6 +4932,9 @@
           },
           "documentUrl" : {
             "type" : "string"
+          },
+          "documentDeleted" : {
+            "type" : "boolean"
           }
         }
       },
