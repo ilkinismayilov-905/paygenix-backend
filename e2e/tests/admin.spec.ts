@@ -35,7 +35,9 @@ test('an admin locks a user, who can no longer sign in, then unlocks them', asyn
   await page.getByLabel('Email or username').fill(user.username)
   await page.getByRole('button', { name: 'Find' }).click()
   await page.getByRole('button', { name: `Lock ${user.username}` }).click()
-  await page.getByRole('dialog', { name: `Lock @${user.username}?` }).getByRole('button', { name: 'Lock' }).click()
+  const lockDialog = page.getByRole('dialog', { name: `Lock @${user.username}?` })
+  await lockDialog.getByLabel('Audit reason').fill('Stolen phone')
+  await lockDialog.getByRole('button', { name: 'Lock' }).click()
   await expect(page.getByText(`@${user.username} is locked.`)).toBeVisible()
 
   const userPage = await (await browser.newContext()).newPage()
@@ -46,7 +48,9 @@ test('an admin locks a user, who can no longer sign in, then unlocks them', asyn
   await expect(userPage.getByRole('alert')).toContainText('This account is locked.')
 
   await page.getByRole('button', { name: `Unlock ${user.username}` }).click()
-  await page.getByRole('dialog', { name: `Unlock @${user.username}?` }).getByRole('button', { name: 'Unlock' }).click()
+  const unlockDialog = page.getByRole('dialog', { name: `Unlock @${user.username}?` })
+  await unlockDialog.getByLabel('Audit reason').fill('Owner confirmed by phone')
+  await unlockDialog.getByRole('button', { name: 'Unlock' }).click()
   await expect(page.getByText(`@${user.username} is unlocked.`)).toBeVisible()
   await signIn(userPage, user)
 })

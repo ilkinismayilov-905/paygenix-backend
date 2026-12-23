@@ -290,6 +290,7 @@ export const en = {
   'admin.users.unlockTitle': 'Unlock @{name}?',
   'admin.users.lockBody': 'They are signed out on every device and cannot sign in until unlocked. Their money stays where it is.',
   'admin.users.unlockBody': 'They can sign in again.',
+  'admin.users.lockReasonHint': 'Recorded permanently in the audit log. The user does not see it.',
   'admin.users.locked': '@{name} is locked.',
   'admin.users.unlocked': '@{name} is unlocked.',
   'admin.users.self': 'You cannot lock your own account.',

@@ -44,22 +44,33 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponseData.success(adminService.users(query, page, size)));
     }
 
-    @Operation(summary = "Lock a user", description = "Sign-in and every session stop at once. Not for yourself or other admins.")
+    @Operation(summary = "Lock a user", description = "Sign-in and every session stop at once. Not for yourself or other admins. "
+            + "The reason goes to the append-only audit log.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Locked"),
+            @ApiResponse(responseCode = "400", description = "Blank reason or longer than 500 characters (VALIDATION_FAILED)"),
             @ApiResponse(responseCode = "403", description = "The user is an admin (ADMIN_TARGET)"),
             @ApiResponse(responseCode = "404", description = "No such user (NOT_FOUND)"),
             @ApiResponse(responseCode = "409", description = "Your own account (CANNOT_LOCK_SELF)")
     })
     @PostMapping("/users/{id}/lock")
-    public ResponseEntity<ApiResponseData<AdminUserItem>> lock(@AuthenticationPrincipal User admin, @PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponseData.success(adminService.setLocked(admin, id, true)));
+    public ResponseEntity<ApiResponseData<AdminUserItem>> lock(@AuthenticationPrincipal User admin, @PathVariable Long id,
+                                                               @Valid @RequestBody AdminLockRequest request) {
+        return ResponseEntity.ok(ApiResponseData.success(adminService.setLocked(admin, id, true, request.reason())));
     }
 
-    @Operation(summary = "Unlock a user")
+    @Operation(summary = "Unlock a user", description = "The reason goes to the append-only audit log.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Unlocked"),
+            @ApiResponse(responseCode = "400", description = "Blank reason or longer than 500 characters (VALIDATION_FAILED)"),
+            @ApiResponse(responseCode = "403", description = "The user is an admin (ADMIN_TARGET)"),
+            @ApiResponse(responseCode = "404", description = "No such user (NOT_FOUND)"),
+            @ApiResponse(responseCode = "409", description = "Your own account (CANNOT_LOCK_SELF)")
+    })
     @PostMapping("/users/{id}/unlock")
-    public ResponseEntity<ApiResponseData<AdminUserItem>> unlock(@AuthenticationPrincipal User admin, @PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponseData.success(adminService.setLocked(admin, id, false)));
+    public ResponseEntity<ApiResponseData<AdminUserItem>> unlock(@AuthenticationPrincipal User admin, @PathVariable Long id,
+                                                                 @Valid @RequestBody AdminLockRequest request) {
+        return ResponseEntity.ok(ApiResponseData.success(adminService.setLocked(admin, id, false, request.reason())));
     }
 
     @Operation(summary = "Change a verified user's email", description = "For account recovery when a KYC-verified user lost access "

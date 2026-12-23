@@ -14,9 +14,10 @@ const queries: string[] = []
 let lock: () => Response
 let emailChange: (body: { email: string; reason: string }) => Response
 const emailChanges: unknown[] = []
+const locks: unknown[] = []
 const patches: unknown[] = []
 beforeEach(() => {
-  queries.length = 0; patches.length = 0; emailChanges.length = 0
+  queries.length = 0; patches.length = 0; emailChanges.length = 0; locks.length = 0
   signedIn('session')
   lock = () => ok({ ...user, status: 'LOCKED' })
   emailChange = (body) => ok({ ...user, email: body.email })
@@ -24,7 +25,7 @@ beforeEach(() => {
     const url = new URL(req.url)
     if (url.pathname === '/api/v1/auth/me') return ok({ id: 1, username: 'admin', roles: ['ADMIN_ROLE'], pendingLegalDocuments: [] })
     if (url.pathname === '/api/v1/admin/users') { queries.push(url.searchParams.get('query') ?? ''); return ok({ items: [user], hasNext: false }) }
-    if (url.pathname === '/api/v1/admin/users/5/lock') return lock()
+    if (url.pathname === '/api/v1/admin/users/5/lock') { locks.push(await req.clone().json()); return lock() }
     if (url.pathname === '/api/v1/admin/users/5/email') {
       const body = await req.clone().json() as { email: string; reason: string }
       emailChanges.push(body)
@@ -45,9 +46,15 @@ test('finds users and locks one after a confirm', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Find' }))
   await vi.waitFor(() => expect(queries.at(-1)).toBe('nig'))
   fireEvent.click(await screen.findByRole('button', { name: 'Lock nigar' }))
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Lock @nigar?' })).getByRole('button', { name: 'Lock' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Lock @nigar?' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Lock' }))
+  expect(await dialog.findByText('Write a reason.')).toBeInTheDocument()
+  expect(locks).toHaveLength(0)
+  fireEvent.change(dialog.getByLabelText('Audit reason'), { target: { value: '  Stolen phone  ' } })
+  fireEvent.click(dialog.getByRole('button', { name: 'Lock' }))
   expect(await screen.findByText('@nigar is locked.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Unlock nigar' })).toBeInTheDocument()
+  expect(locks).toEqual([{ reason: 'Stolen phone' }])
 })
 
 test('a refused lock says why and keeps the dialog', async () => {
@@ -55,6 +62,7 @@ test('a refused lock says why and keeps the dialog', async () => {
   open('/admin/users')
   fireEvent.click(await screen.findByRole('button', { name: 'Lock nigar' }))
   const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Audit reason'), { target: { value: 'Ticket #7' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Lock' }))
   expect(await within(dialog).findByText('Admins cannot be locked here.')).toBeInTheDocument()
 })
