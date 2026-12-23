@@ -22,6 +22,7 @@ import com.example.paygenix.repository.PaymentRepository;
 import com.example.paygenix.repository.PaymentTransactionRepository;
 import com.example.paygenix.service.LedgerService.Leg;
 import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -62,6 +63,7 @@ public class PaymentSettlement {
     private final PaymentRepository paymentRepository;
     private final PaymentMapper paymentMapper;
     private final MeterRegistry meterRegistry;
+    private final EntityManager entityManager;
 
     /**
      * Checks the flow, the PIN and the balance, and holds the amount. A flow that is already held (an earlier answer
@@ -115,7 +117,7 @@ public class PaymentSettlement {
      */
     @Transactional
     public PaymentResponse settle(String reference) {
-        Optional<PaymentOnboarding> found = flows.findByOperatorReference(reference);
+        Optional<PaymentOnboarding> found = lockByReference(reference);
         if (found.isEmpty() || found.get().getPaymentStatus() != PaymentStatus.PROCESSING) {
             if (found.isPresent() && found.get().getPaymentStatus() == PaymentStatus.COMPLETED) {
                 throw new PaymentAlreadyProcessedException(); // the other path settled it a moment ago
@@ -164,7 +166,7 @@ public class PaymentSettlement {
      */
     @Transactional
     public boolean release(String reference) {
-        Optional<PaymentOnboarding> found = flows.findByOperatorReference(reference);
+        Optional<PaymentOnboarding> found = lockByReference(reference);
         if (found.isEmpty() || found.get().getPaymentStatus() != PaymentStatus.PROCESSING) {
             return false;
         }
@@ -178,6 +180,14 @@ public class PaymentSettlement {
         flow.setPaymentStatus(PaymentService.isExpired(flow, Instant.now()) ? PaymentStatus.EXPIRED : PaymentStatus.PENDING);
         flows.save(flow);
         return true;
+    }
+
+    // A locking query does not reload an entity the session already has (one session may span the whole request), so the
+    // status is read again under the lock: a stale PROCESSING would return or pay out the same hold twice (T-153).
+    private Optional<PaymentOnboarding> lockByReference(String reference) {
+        Optional<PaymentOnboarding> flow = flows.findByOperatorReference(reference);
+        flow.ifPresent(entityManager::refresh);
+        return flow;
     }
 
     private static Reservation reservationOf(PaymentOnboarding flow) {

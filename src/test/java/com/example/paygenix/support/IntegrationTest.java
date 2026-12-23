@@ -148,6 +148,10 @@ public abstract class IntegrationTest {
                 SELECT c.id FROM cards c LEFT JOIN ledger_accounts a ON a.card_id = c.id
                 LEFT JOIN ledger_entries e ON e.account_id = a.id
                 GROUP BY c.id, c.amount HAVING c.amount <> COALESCE(SUM(e.amount), 0)""")).isEmpty();
+        // a phone payment gives back or pays out only what it holds: a second release still sums to zero (T-153)
+        assertThat(jdbc.queryForList("""
+                SELECT e.reference FROM ledger_entries e JOIN ledger_accounts a ON a.id = e.account_id
+                WHERE a.code = 'PAYMENT_HOLD' GROUP BY e.reference HAVING SUM(e.amount) < 0""")).isEmpty();
     }
 
     protected BigDecimal balanceOf(String pan) {

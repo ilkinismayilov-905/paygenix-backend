@@ -1,19 +1,34 @@
 package com.example.paygenix.flows;
 
 import com.example.paygenix.entity.User;
+import com.example.paygenix.phone.OperatorResult;
+import com.example.paygenix.phone.PhoneTopUpProvider;
 import com.example.paygenix.service.PaymentReconciliation;
 import com.example.paygenix.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -26,6 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PhonePaymentReservationTest extends IntegrationTest {
 
     @Autowired PaymentReconciliation reconciliation;
+    @Value("${spring.datasource.hikari.maximum-pool-size}") int poolSize;
+    @MockitoSpyBean PhoneTopUpProvider operator; // the real mock operator unless a test says otherwise
 
     @Test
     void aDeliveredPaymentMovesTheHoldToThePayout() throws Exception {
@@ -114,11 +131,88 @@ class PhonePaymentReservationTest extends IntegrationTest {
         assertThat(balanceOf(p.card)).isEqualByComparingTo("100.00");
         assertThat(statusOf(flow)).isEqualTo("PENDING");
         // shown in the card's activity: the payment and its return
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/cards/me/activity")
+        mockMvc.perform(get("/api/v1/cards/me/activity")
                         .header("Authorization", bearer(p.user)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[?(@.kind == 'PAYMENT_RELEASE')]").exists());
         assertBooksBalanced();
+    }
+
+    // T-153: two confirms share one reservation; both hear "refused", but the held amount goes back once
+    @Test
+    void parallelConfirmsOfARefusedNumberReturnTheHoldOnce() throws Exception {
+        Payer p = payer("100.00");
+        String flow = initiate(p, "+994501234000", "10.00");
+        CyclicBarrier bothAtTheOperator = new CyclicBarrier(2);
+        doAnswer(call -> {
+            bothAtTheOperator.await(20, TimeUnit.SECONDS);
+            return OperatorResult.NOT_DELIVERED;
+        }).when(operator).topUp(any(), any(), any(), any());
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Integer> first = pool.submit(() -> statusCodeOf(p, flow));
+            Future<Integer> second = pool.submit(() -> statusCodeOf(p, flow));
+            assertThat(List.of(first.get(), second.get())).containsOnly(422);
+        }
+        assertThat(balanceOf(p.card)).isEqualByComparingTo("100.00");
+        assertThat(holdOf(flow)).isEqualByComparingTo("0");
+        assertBooksBalanced();
+    }
+
+    // T-153: reconciliation returns the hold while a retry is still at the operator, which then reports a delivery
+    @Test
+    void aDeliveryReportedAfterTheReleaseIsFlaggedNotSettled() throws Exception {
+        Payer p = payer("100.00");
+        String flow = initiate(p, "+994501234999", "10.00");
+        confirm(p, flow, UUID.randomUUID().toString()).andExpect(status().isGatewayTimeout());
+        jdbc.update("UPDATE payment_onboarding SET reserved_at = now() - interval '3 minutes' WHERE id = ?", flow);
+        doAnswer(call -> {
+            // its own thread, as the scheduler runs it: the request's transaction and session are not shared
+            Thread scheduler = new Thread(reconciliation::reconcile);
+            scheduler.start();
+            scheduler.join();
+            return OperatorResult.DELIVERED;
+        }).when(operator).topUp(any(), any(), any(), any());
+
+        confirm(p, flow, UUID.randomUUID().toString()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PAYMENT_NEEDS_REVIEW"));
+        assertThat(balanceOf(p.card)).isEqualByComparingTo("100.00"); // no cashback either
+        assertThat(holdOf(flow)).isEqualByComparingTo("0");
+        assertBooksBalanced();
+    }
+
+    // T-153: as many confirms as the pool has connections wait for the operator; other users are not affected
+    @Test
+    void waitingForTheOperatorHoldsNoDatabaseConnection() throws Exception {
+        List<Payer> payers = new ArrayList<>();
+        List<String> flows = new ArrayList<>();
+        for (int i = 0; i < poolSize; i++) {
+            Payer p = payer("20.00");
+            payers.add(p);
+            flows.add(initiate(p, "+994501234567", "10.00"));
+        }
+        String someoneElse = bearer(createUser());
+        CountDownLatch waiting = new CountDownLatch(poolSize);
+        CountDownLatch answer = new CountDownLatch(1);
+        doAnswer(call -> {
+            waiting.countDown();
+            answer.await(30, TimeUnit.SECONDS);
+            return OperatorResult.UNKNOWN;
+        }).when(operator).topUp(any(), any(), any(), any());
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(poolSize)) {
+            for (int i = 0; i < poolSize; i++) {
+                Payer p = payers.get(i);
+                String flow = flows.get(i);
+                pool.submit(() -> statusCodeOf(p, flow));
+            }
+            try {
+                assertThat(waiting.await(20, TimeUnit.SECONDS)).isTrue();
+                mockMvc.perform(get("/api/v1/cards/me").header("Authorization", someoneElse)).andExpect(status().isOk());
+            } finally {
+                answer.countDown();
+            }
+        }
     }
 
     @Test
@@ -156,6 +250,10 @@ class PhonePaymentReservationTest extends IntegrationTest {
         confirmWithPin(p, flow, key, "000000").andExpect(status().isForbidden());
         confirm(p, flow, key).andExpect(status().isOk());
         assertThat(balanceOf(p.card)).isEqualByComparingTo("90.05");
+    }
+
+    private int statusCodeOf(Payer p, String flow) throws Exception {
+        return confirm(p, flow, UUID.randomUUID().toString()).andReturn().getResponse().getStatus();
     }
 
     private record Payer(User user, String card) {
