@@ -1,6 +1,5 @@
 package com.example.paygenix.admin;
 
-import com.example.paygenix.cache.CacheNames;
 import com.example.paygenix.entity.ProblemReport;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.enums.ReportStatus;
@@ -15,7 +14,6 @@ import com.example.paygenix.service.EmailService;
 import com.example.paygenix.service.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
@@ -94,7 +92,6 @@ public class AdminService {
      * writes an append-only audit row, revokes all active sessions, and notifies both addresses after commit.
      */
     @Transactional
-    @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
     public AdminUserItem changeEmail(User admin, Long userId, String newEmail, String reason) {
         String normalized = User.normalizeEmail(newEmail);
         String trimmedReason = reason == null ? null : reason.trim();

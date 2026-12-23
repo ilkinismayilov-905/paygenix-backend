@@ -1,5 +1,8 @@
 package com.example.paygenix.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.response.TransactionsResponse;
 import com.example.paygenix.service.TransactionService;
@@ -17,7 +20,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/transaction")
@@ -29,13 +31,15 @@ public class TransactionController {
 
     private final TransactionService transactionService;
 
-    @Operation(summary = "Get all transactions", description = "Retrieves all transactions of all users (admin only).")
+    @Operation(summary = "Get all transactions", description = "Transactions of all users (admin only). Newest first, in pages.")
     @ApiResponse(responseCode = "200", description = "Transaction list retrieved successfully")
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping
-    public ResponseEntity<ApiResponseData<List<TransactionsResponse>>> getAllTransactions() {
+    public ResponseEntity<ApiResponseData<AdminPage<TransactionsResponse>>> getAllTransactions(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         log.info("Fetching all transactions");
-        List<TransactionsResponse> list = transactionService.getAll();
+        AdminPage<TransactionsResponse> list = transactionService.getAll(page, size);
         return ResponseEntity.ok(ApiResponseData.success(list));
     }
 
@@ -54,7 +58,7 @@ public class TransactionController {
 
     @Operation(
             summary = "Filter transactions by date range",
-            description = "Retrieves transactions created between two specified dates (inclusive)."
+            description = "Retrieves transactions created between two specified dates (inclusive). Newest first, in pages."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Filtered transactions retrieved successfully"),
@@ -62,15 +66,18 @@ public class TransactionController {
     })
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping("/between")
-    public ResponseEntity<ApiResponseData<List<TransactionsResponse>>> getTransactionsBetweenDates(
+    public ResponseEntity<ApiResponseData<AdminPage<TransactionsResponse>>> getTransactionsBetweenDates(
             @Parameter(description = "Start date in dd-MM-yyyy format", example = "01-01-2024")
             @RequestParam("start") @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate start,
 
             @Parameter(description = "End date in dd-MM-yyyy format", example = "31-12-2024")
-            @RequestParam("end") @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate end
+            @RequestParam("end") @DateTimeFormat(pattern = "dd-MM-yyyy") LocalDate end,
+
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size
     ) {
         log.info("Fetching transactions between: {} and {}", start, end);
-        List<TransactionsResponse> events = transactionService.getByCreationDateBetween(start, end);
+        AdminPage<TransactionsResponse> events = transactionService.getByCreationDateBetween(start, end, page, size);
         return ResponseEntity.ok(ApiResponseData.success(events));
     }
 }

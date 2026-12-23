@@ -1,6 +1,5 @@
 package com.example.paygenix.service;
 
-import com.example.paygenix.cache.CacheNames;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.exceptions.NotFoundException;
@@ -8,7 +7,6 @@ import com.example.paygenix.repository.EditProfileRepository;
 import com.example.paygenix.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -85,7 +83,6 @@ public class EmailChangeService {
     }
 
     @Transactional
-    @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
     public void confirm(Long userId, String otp, String currentEmailOtp) {
         String key = KEY_PREFIX + userId;
         // counted before the check, so parallel guesses cannot exceed the limit

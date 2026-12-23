@@ -1,5 +1,6 @@
 package com.example.paygenix.service;
 
+import com.example.paygenix.admin.AdminPage;
 import java.time.Duration;
 import com.example.paygenix.dto.request.CreateProblemReportRequest;
 import com.example.paygenix.dto.response.ProblemReportResponse;
@@ -16,8 +17,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -54,13 +53,8 @@ public class ProblemReportService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProblemReportResponse> getAllReports() {
-        log.info("Retrieving all problem reports");
-        List<ProblemReport> reports = repository.findAll();
-        return reports
-                .stream()
-                .map(this::mapper)
-                .collect(Collectors.toList());
+    public AdminPage<ProblemReportResponse> getAllReports(int page, int size) {
+        return AdminPage.of(repository.findAllBy(AdminPage.newestFirst(page, size)), rows -> rows.stream().map(this::mapper).toList());
     }
 
 

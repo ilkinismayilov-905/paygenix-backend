@@ -1,5 +1,6 @@
 package com.example.paygenix.service;
 
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.mapper.UserMapper;
 import com.example.paygenix.dto.response.UserResponse;
 import com.example.paygenix.entity.User;
@@ -10,7 +11,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -21,10 +21,8 @@ public class UserService {
     private final UserMapper mapper;
 
 
-    public List<UserResponse> getAll() {
-        log.info("Getting all users");
-        List<User> userResponseList = userRepository.findAll();
-        return mapper.mapToUserResponseList(userResponseList);
+    public AdminPage<UserResponse> getAll(int page, int size) {
+        return AdminPage.of(userRepository.findAllBy(AdminPage.newestFirst(page, size)), mapper::mapToUserResponseList);
     }
 
     public User getById(Long id) {

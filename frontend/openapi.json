@@ -487,15 +487,37 @@
       "get" : {
         "tags" : [ "Transfer Management" ],
         "summary" : "Get all transfers",
-        "description" : "Retrieves all transfers of all users (admin only).",
+        "description" : "Transfers of all users (admin only). Newest first, in pages.",
         "operationId" : "getTransfers",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Transfer list retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListTransferResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageTransferResponse"
                 }
               }
             }
@@ -754,15 +776,37 @@
       "get" : {
         "tags" : [ "Problem Reporting" ],
         "summary" : "Get all problem reports",
-        "description" : "Retrieves a list of all problem reports submitted by the user.",
+        "description" : "Problem reports of all users (admin only). Newest first, in pages.",
         "operationId" : "getAllReports",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Reports retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListProblemReportResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageProblemReportResponse"
                 }
               }
             }
@@ -772,7 +816,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListProblemReportResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageProblemReportResponse"
                 }
               }
             }
@@ -848,15 +892,37 @@
       "get" : {
         "tags" : [ "Profile Management" ],
         "summary" : "Get all profiles",
-        "description" : "Fetches a list of all profiles (Admin/Internal use).",
+        "description" : "Profiles of all users (admin only). Newest first, in pages.",
         "operationId" : "getAllProfiles",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Profiles retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListEditProfileResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageEditProfileResponse"
                 }
               }
             }
@@ -2009,15 +2075,37 @@
       "get" : {
         "tags" : [ "Card Management" ],
         "summary" : "Get all cards",
-        "description" : "Returns every card in the system (admin only).",
+        "description" : "Cards of all users (admin only). Newest first, in pages.",
         "operationId" : "getAllCards",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "List of cards retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListCardResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageCardResponse"
                 }
               }
             }
@@ -2956,15 +3044,37 @@
       "get" : {
         "tags" : [ "User Management" ],
         "summary" : "Get all users",
-        "description" : "Retrieves a comprehensive list of all registered users in the system.",
+        "description" : "All registered users (admin only). Newest first, in pages.",
         "operationId" : "getAllUsers",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "User list retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListUserResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageUserResponse"
                 }
               }
             }
@@ -2974,7 +3084,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListUserResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageUserResponse"
                 }
               }
             }
@@ -3033,15 +3143,37 @@
       "get" : {
         "tags" : [ "Transaction Management" ],
         "summary" : "Get all transactions",
-        "description" : "Retrieves all transactions of all users (admin only).",
+        "description" : "Transactions of all users (admin only). Newest first, in pages.",
         "operationId" : "getAllTransactions",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Transaction list retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListTransactionsResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageTransactionsResponse"
                 }
               }
             }
@@ -3098,7 +3230,7 @@
       "get" : {
         "tags" : [ "Transaction Management" ],
         "summary" : "Filter transactions by date range",
-        "description" : "Retrieves transactions created between two specified dates (inclusive).",
+        "description" : "Retrieves transactions created between two specified dates (inclusive). Newest first, in pages.",
         "operationId" : "getTransactionsBetweenDates",
         "parameters" : [ {
           "name" : "start",
@@ -3120,6 +3252,27 @@
             "format" : "date"
           },
           "example" : "31-12-2024"
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
         } ],
         "responses" : {
           "200" : {
@@ -3127,7 +3280,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListTransactionsResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageTransactionsResponse"
                 }
               }
             }
@@ -3137,7 +3290,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListTransactionsResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPageTransactionsResponse"
                 }
               }
             }
@@ -3249,15 +3402,37 @@
       "get" : {
         "tags" : [ "Payment Management" ],
         "summary" : "Get transaction history",
-        "description" : "Retrieves a list of all past payment transactions for the authenticated user.",
+        "description" : "Payment transactions of all users (admin only). Newest first, in pages.",
         "operationId" : "getPaymentHistory",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Transaction history retrieved successfully",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDataListPaymentTransactionResponse"
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminPagePaymentTransactionResponse"
                 }
               }
             }
@@ -5086,29 +5261,29 @@
           }
         }
       },
-      "ApiResponseDataListUserResponse" : {
+      "AdminPageUserResponse" : {
         "type" : "object",
         "properties" : {
-          "timestamp" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
+          "items" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/UserResponse"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         }
       },
-      "ApiResponseDataListTransferResponse" : {
+      "ApiResponseDataAdminPageUserResponse" : {
         "type" : "object",
         "properties" : {
           "timestamp" : {
@@ -5123,14 +5298,33 @@
             "type" : "string"
           },
           "data" : {
+            "$ref" : "#/components/schemas/AdminPageUserResponse"
+          }
+        }
+      },
+      "AdminPageTransferResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TransferResponse"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         }
       },
-      "ApiResponseDataListTransactionsResponse" : {
+      "ApiResponseDataAdminPageTransferResponse" : {
         "type" : "object",
         "properties" : {
           "timestamp" : {
@@ -5145,10 +5339,48 @@
             "type" : "string"
           },
           "data" : {
+            "$ref" : "#/components/schemas/AdminPageTransferResponse"
+          }
+        }
+      },
+      "AdminPageTransactionsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TransactionsResponse"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseDataAdminPageTransactionsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageTransactionsResponse"
           }
         }
       },
@@ -5283,7 +5515,29 @@
           }
         }
       },
-      "ApiResponseDataListProblemReportResponse" : {
+      "AdminPageProblemReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProblemReportResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseDataAdminPageProblemReportResponse" : {
         "type" : "object",
         "properties" : {
           "timestamp" : {
@@ -5298,10 +5552,7 @@
             "type" : "string"
           },
           "data" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ProblemReportResponse"
-            }
+            "$ref" : "#/components/schemas/AdminPageProblemReportResponse"
           }
         }
       },
@@ -5336,29 +5587,29 @@
           }
         }
       },
-      "ApiResponseDataListEditProfileResponse" : {
+      "AdminPageEditProfileResponse" : {
         "type" : "object",
         "properties" : {
-          "timestamp" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
+          "items" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/EditProfileResponse"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         }
       },
-      "ApiResponseDataListPaymentTransactionResponse" : {
+      "ApiResponseDataAdminPageEditProfileResponse" : {
         "type" : "object",
         "properties" : {
           "timestamp" : {
@@ -5373,10 +5624,48 @@
             "type" : "string"
           },
           "data" : {
+            "$ref" : "#/components/schemas/AdminPageEditProfileResponse"
+          }
+        }
+      },
+      "AdminPagePaymentTransactionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/PaymentTransactionResponse"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseDataAdminPagePaymentTransactionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPagePaymentTransactionResponse"
           }
         }
       },
@@ -5478,7 +5767,29 @@
           }
         }
       },
-      "ApiResponseDataListCardResponse" : {
+      "AdminPageCardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CardResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseDataAdminPageCardResponse" : {
         "type" : "object",
         "properties" : {
           "timestamp" : {
@@ -5493,10 +5804,7 @@
             "type" : "string"
           },
           "data" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/CardResponse"
-            }
+            "$ref" : "#/components/schemas/AdminPageCardResponse"
           }
         }
       },
@@ -5516,6 +5824,28 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/CardResponse"
+          }
+        }
+      },
+      "ApiResponseDataListCardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CardResponse"
+            }
           }
         }
       },
