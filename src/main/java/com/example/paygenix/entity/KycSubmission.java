@@ -34,7 +34,8 @@ public class KycSubmission {
     @Column(name = "document_type", nullable = false, updatable = false)
     private KycDocumentType documentType;
 
-    @Column(name = "document_key", nullable = false, updatable = false)
+    // null once the photo was deleted, 30 days after the review (T-158)
+    @Column(name = "document_key")
     private String documentKey;
 
     @Enumerated(EnumType.STRING)

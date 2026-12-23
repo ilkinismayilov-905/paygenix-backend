@@ -105,7 +105,8 @@ function AdminKycReview({ id }: { id: number }) {
         {item.reviewedAt && <><dt>{t('admin.reviewedAt')}</dt><dd>{formatWhen(item.reviewedAt)}</dd></>}
         {item.rejectionReason && <><dt>{t('admin.reason')}</dt><dd>{item.rejectionReason}</dd></>}
       </dl>
-      {photoFailed || !item.documentUrl
+      {item.documentDeleted ? <p className="muted">{t('admin.photoDeleted')}</p>
+        : photoFailed || !item.documentUrl
         ? <ErrorState title={t('admin.photoFailed')} action={<Button variant="secondary" onClick={reload}>{t('error.retry')}</Button>} />
         : <img className="doc-photo" src={item.documentUrl} alt={t('admin.photoAlt', { name: item.fullName || item.username || '' })}
             referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} />}

@@ -47,10 +47,15 @@ public class KycDocumentStorage extends AbstractMediaStorage {
     // Best effort: a document no submission references (the insert failed); a failure only leaves it behind.
     public void deleteQuietly(String objectKey) {
         try {
-            minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(objectKey).build());
+            delete(objectKey);
         } catch (Exception e) {
             log.warn("Removing object {} from bucket {} failed; it stays in storage", objectKey, bucket, e);
         }
+    }
+
+    /** Deleting an object that is already gone succeeds, so a repeated run is harmless. */
+    public void delete(String objectKey) throws Exception {
+        minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(objectKey).build());
     }
 
     public String presign(String objectKey) {

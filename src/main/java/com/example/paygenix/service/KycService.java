@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,7 +39,7 @@ import java.util.stream.Collectors;
  * Identity verification by manual review (T-070, T-071). A user sends one photo of an identity document; it waits as
  * PENDING until an admin approves it (the user becomes VERIFIED) or rejects it with a reason (the user may send a new
  * one). Documents live in a private bucket and are shown to reviewers through short-lived links only. An admin cannot
- * review their own submission.
+ * review their own submission. The photo is deleted 30 days after the review; the decision stays (T-158).
  */
 @Service
 @RequiredArgsConstructor
@@ -47,6 +48,8 @@ public class KycService {
 
     static final long MAX_DOCUMENT_BYTES = 5L * 1024 * 1024;
     static final int MAX_SUBMISSIONS_PER_DAY = 5;
+    static final Duration DOCUMENT_RETENTION = Duration.ofDays(30); // after the review; the privacy text says so
+    private static final int MAX_DELETE_FAILURES = 5;
     private static final String DAILY_PREFIX = "kyc:daily:";
 
     private final KycSubmissionRepository submissions;
@@ -151,7 +154,7 @@ public class KycService {
         User owner = userRepository.findById(k.getUserId()).orElse(null);
         String url;
         try {
-            url = storage.presign(k.getDocumentKey());
+            url = k.getDocumentKey() == null ? null : storage.presign(k.getDocumentKey());
         } catch (ApiException e) {
             url = null; // the reviewer sees the details and can retry the photo
         }
@@ -195,6 +198,27 @@ public class KycService {
         backgroundMail.sendAfterCommit("a KYC decision", () -> emailService.sendKycDecision(email, approved, reason));
     }
 
+    // Not @Transactional: no DB connection waits on the storage. The key is forgotten only once the photo is gone.
+    int deleteOldDocuments() {
+        int deleted = 0;
+        int failed = 0;
+        for (KycSubmission k : submissions.findTop500ByReviewedAtBeforeAndDocumentKeyIsNotNullOrderByReviewedAt(
+                Instant.now().minus(DOCUMENT_RETENTION))) {
+            try {
+                storage.delete(k.getDocumentKey());
+            } catch (Exception e) {
+                log.warn("Deleting the photo of KYC submission {} failed; the next run tries again", k.getId(), e);
+                if (++failed == MAX_DELETE_FAILURES) {
+                    break; // the storage is most likely down: the rest waits for the next run too
+                }
+                continue;
+            }
+            submissions.forgetDocument(k.getId());
+            deleted++;
+        }
+        return deleted;
+    }
+
     private String fullNameOf(User owner) {
         return owner == null ? null : profileRepository.findByUserId(owner.getId())
                 .map(EditProfile::getFullName).filter(n -> n != null && !n.isBlank()).orElse(null);
@@ -205,6 +229,6 @@ public class KycService {
         String fullName = profileName != null ? profileName : owner == null ? null : owner.getFullname();
         return new KycReviewItem(k.getId(), k.getUserId(), owner == null ? null : owner.getPublicUsername(), fullName,
                 owner == null ? null : owner.getEmail(), k.getDocumentType(), k.getStatus(), k.getSubmittedAt(),
-                k.getReviewedAt(), k.getRejectionReason(), documentUrl);
+                k.getReviewedAt(), k.getRejectionReason(), documentUrl, k.getDocumentKey() == null);
     }
 }
