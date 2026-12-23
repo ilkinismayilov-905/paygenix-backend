@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, retryAfterMinutes } from '../api/client'
 import type { components } from '../api/schema'
 import { t, type MessageKey } from '../i18n'
+import { formatDate } from '../i18n/dates'
 import { Alert, Button, ErrorState, Skeleton } from '../ui'
 import { problemCode } from './money'
 
@@ -12,9 +13,6 @@ type DocumentType = NonNullable<Kyc['documentType']>
 const DOCUMENT_TYPES: DocumentType[] = ['ID_CARD', 'PASSPORT', 'DRIVING_LICENCE']
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES = 5 * 1024 * 1024 // KycService.MAX_DOCUMENT_BYTES
-
-const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
-const formatDate = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? date.format(new Date(iso)) : '')
 
 /** Identity verification: one photo of an identity document, reviewed by a person (GET /api/v1/kyc/me, POST /api/v1/kyc). */
 export default function Verify() {

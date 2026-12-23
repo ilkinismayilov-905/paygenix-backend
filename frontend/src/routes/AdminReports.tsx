@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
+import { formatDateTime } from '../i18n/dates'
 import { Alert, Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { AdminNav } from './AdminNav'
-import { formatWhen } from './kyc'
 
 type R = components['schemas']['AdminReportItem']
 type Status = NonNullable<R['status']>
@@ -65,7 +65,7 @@ export default function AdminReports() {
             {items.map((r) => (
               <li key={r.id} className="home-section">
                 <h2>{t(`report.cat.${r.category ?? 'TRANSACTION_FAILED'}`)}</h2>
-                <p className="muted">#{r.id} · @{r.username ?? '—'} · {r.email} · {formatWhen(r.createdAt)}</p>
+                <p className="muted">#{r.id} · @{r.username ?? '—'} · {r.email} · {formatDateTime(r.createdAt)}</p>
                 <p className="legal-body">{r.message}</p>
                 {r.referenceId && <p className="muted">{t('admin.reports.reference')}: {r.referenceId}</p>}
                 <div className="field">

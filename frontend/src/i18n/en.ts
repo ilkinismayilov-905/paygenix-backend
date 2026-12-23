@@ -226,6 +226,8 @@ export const en = {
   'stories.failed': 'This story could not be loaded.',
   'stories.prev': 'Previous story',
   'stories.next': 'Next story',
+  'stories.pause': 'Pause',
+  'stories.play': 'Play',
   'stories.close': 'Close stories',
   'stories.end': 'Last story: close',
   'promo.title': 'Promo stories',

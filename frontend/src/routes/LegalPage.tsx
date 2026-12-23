@@ -3,13 +3,11 @@ import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useAuthStatus } from '../auth/session'
 import { t } from '../i18n'
+import { formatDay } from '../i18n/dates'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { Logo } from './Logo'
 
 type Doc = { version: string; effectiveDate?: string; content: string }
-
-const date = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' })
-const formatDate = (d?: string) => (d && !Number.isNaN(Date.parse(d)) ? date.format(new Date(d)) : '')
 
 /** Terms or Privacy as a page anyone can open (GET /api/v1/legal/terms, /privacy); the sign-up dialogs show the same text. */
 function LegalPage({ type }: { type: 'terms' | 'privacy' }) {
@@ -42,7 +40,7 @@ function LegalPage({ type }: { type: 'terms' | 'privacy' }) {
         : <>
             <p className="muted">
               {t('legal.version', { version: doc.version })}
-              {doc.effectiveDate && <> · {t('legalPage.effective', { date: formatDate(doc.effectiveDate) })}</>}
+              {doc.effectiveDate && <> · {t('legalPage.effective', { date: formatDay(doc.effectiveDate) })}</>}
             </p>
             <div className="legal-body">{doc.content}</div>
           </>}

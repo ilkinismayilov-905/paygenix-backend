@@ -65,8 +65,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-161 | Setting the first PIN of a Google account mails the owner, with the same sign-out-everywhere link as a PIN change |
 | T-162 | A payment or transfer whose answer was lost is no longer shown as failed; while a phone payment may still complete, starting another one needs a separate yes |
 | T-163 | Transfer ids carry a full random UUID (the column is unique, short ones could repeat); the API refuses to start with a `JWT_SECRET` under 32 bytes |
+| T-164 | Dates follow the chosen language (own Azerbaijani month names: Chrome has none); each page names its tab (`handle.title` in `router.tsx`); stories can be paused |
 
-New tasks are numbered from T-164 on.
+New tasks are numbered from T-165 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

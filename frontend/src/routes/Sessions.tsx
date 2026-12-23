@@ -5,13 +5,11 @@ import type { components } from '../api/schema'
 import { broadcastSignOut, signedOut } from '../auth/session'
 import { signOut } from '../auth/signOut'
 import { t } from '../i18n'
+import { formatDateTime } from '../i18n/dates'
 import { Alert, Button, Dialog, ErrorState, List, ListRow, Skeleton } from '../ui'
 import { deviceLabel } from './device'
 
 type Session = components['schemas']['SessionResponse']
-
-const when = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
-const formatWhen = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? when.format(new Date(iso)) : '')
 
 /** Signed-in devices (GET /api/v1/auth/sessions): sign one out, or every device including this one. */
 export default function Sessions() {
@@ -81,7 +79,7 @@ export default function Sessions() {
           {sessions.map((s) => (
             <ListRow key={s.id}
               title={<>{deviceLabel(s.deviceName)}{s.current && <> · <strong>{t('sessions.thisDevice')}</strong></>}</>}
-              subtitle={t('sessions.lastActive', { when: formatWhen(s.lastUsedAt ?? s.createdAt) })}
+              subtitle={t('sessions.lastActive', { when: formatDateTime(s.lastUsedAt ?? s.createdAt) })}
               trailing={s.current ? undefined : (
                 <Button variant="secondary" size="sm" loading={busy === s.id} disabled={busy !== null && busy !== s.id}
                   aria-label={t('sessions.revokeOne', { device: deviceLabel(s.deviceName) })} onClick={() => void revoke(s)}>

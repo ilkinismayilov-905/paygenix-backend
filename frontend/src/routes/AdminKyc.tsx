@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { t } from '../i18n'
+import { formatDateTime } from '../i18n/dates'
 import { Alert, Button, EmptyState, ErrorState, List, ListRow, Skeleton } from '../ui'
 
 import { AdminNav } from './AdminNav'
-import { formatWhen, type Review } from './kyc'
+import type { Review } from './kyc'
 
 type Status = NonNullable<Review['status']>
 
@@ -84,7 +85,7 @@ export default function AdminKyc() {
             {items.map((k) => (
               <ListRow key={k.id}
                 title={<Link to={`/admin/kyc/${k.id}`}>{k.fullName || k.username}</Link>}
-                subtitle={`${t(`verify.doc.${k.documentType ?? 'ID_CARD'}`)} · ${t('admin.sent', { when: formatWhen(k.submittedAt) })}`}
+                subtitle={`${t(`verify.doc.${k.documentType ?? 'ID_CARD'}`)} · ${t('admin.sent', { when: formatDateTime(k.submittedAt) })}`}
                 trailing={k.username ? <span className="muted">@{k.username}</span> : undefined} />
             ))}
           </List>
