@@ -87,17 +87,18 @@ Done in PR #111 without a task id (number them if the old list had them):
 
 ## Next (open)
 
-1. **Fixes from the T-149 audit**, one PR each, in the order agreed with the owner. This repo is public: an open
-   security finding is not described here, only its fix once merged. A new session asks the owner for the list.
-2. **T-148: history cleanup** — **blocked: needs the owner's separate, explicit approval.** Never start it as part of
+The fixes from the T-149 audit are merged (T-153 to T-166). Everything left needs the owner.
+
+1. **T-148: history cleanup** — **blocked: needs the owner's separate, explicit approval.** Never start it as part of
    another task.
-3. **Deploy (M11)** — **blocked: needs a server (SSH access), Stripe test keys and the Google OAuth client from the
+2. **Deploy (M11)** — **blocked: needs a server (SSH access), Stripe test keys and the Google OAuth client from the
    owner**, plus two DNS names (`APP_DOMAIN`, `MEDIA_DOMAIN`) for Google sign-in and Stripe webhooks; without them it
    can run on the server IP (T-147). Everything else is ready (T-146): follow `docs/DEPLOY.md`,
    then set the four `SERVER_*` secrets and use the deploy workflow (rebuilt in T-160, not yet run against a server).
-4. **Real phone operator adapter** — **blocked: needs an operator (or aggregator) contract, API docs and test
+3. **Real phone operator adapter** — **blocked: needs an operator (or aggregator) contract, API docs and test
    credentials.** The flow is ready for it (T-144): implement `PhoneTopUpProvider.topUp` / `status` with the reference as
-   the operator's idempotency key and an HTTP timeout well under 2 minutes.
+   the operator's idempotency key and an HTTP timeout well under 2 minutes. The mock keeps its records in memory, so a
+   restart forgets them; the real adapter asks the operator.
 
 ## Decisions taken (beyond the roadmap)
 
