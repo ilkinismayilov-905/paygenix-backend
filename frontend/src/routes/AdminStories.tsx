@@ -2,9 +2,9 @@ import { useEffect, useId, useState } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
+import { formatDateTime } from '../i18n/dates'
 import { Alert, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../ui'
 import { AdminNav } from './AdminNav'
-import { formatWhen } from './kyc'
 import { problemCode } from './money'
 
 type Promo = components['schemas']['PromoStoryResponse']
@@ -70,7 +70,7 @@ export default function AdminStories() {
                     : <img className="promo-thumb" src={p.mediaUrl} alt={t('promo.image')} />}
                   <span className="promo-meta">
                     <span>{t('promo.views', { n: p.views ?? 0 })}</span>
-                    <span className="muted">{t('promo.until', { when: formatWhen(p.expiresAt) })}</span>
+                    <span className="muted">{t('promo.until', { when: formatDateTime(p.expiresAt) })}</span>
                   </span>
                   <Button variant="secondary" size="sm" onClick={() => { setRemoveError(null); setRemoving(p) }}>{t('promo.remove')}</Button>
                 </li>

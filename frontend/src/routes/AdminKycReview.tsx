@@ -2,8 +2,9 @@ import { useEffect, useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { t } from '../i18n'
+import { formatDateTime } from '../i18n/dates'
 import { Alert, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../ui'
-import { formatWhen, type Review } from './kyc'
+import type { Review } from './kyc'
 import { problemCode } from './money'
 
 const MAX_REASON = 500
@@ -100,9 +101,9 @@ function AdminKycReview({ id }: { id: number }) {
         <dt>{t('admin.username')}</dt><dd>{item.username ? `@${item.username}` : '—'}</dd>
         <dt>{t('profile.email')}</dt><dd>{item.email}</dd>
         <dt>{t('verify.type')}</dt><dd>{t(`verify.doc.${item.documentType ?? 'ID_CARD'}`)}</dd>
-        <dt>{t('admin.sentAt')}</dt><dd>{formatWhen(item.submittedAt)}</dd>
+        <dt>{t('admin.sentAt')}</dt><dd>{formatDateTime(item.submittedAt)}</dd>
         <dt>{t('admin.statusLabel')}</dt><dd>{t(`admin.status.${item.status ?? 'PENDING'}`)}</dd>
-        {item.reviewedAt && <><dt>{t('admin.reviewedAt')}</dt><dd>{formatWhen(item.reviewedAt)}</dd></>}
+        {item.reviewedAt && <><dt>{t('admin.reviewedAt')}</dt><dd>{formatDateTime(item.reviewedAt)}</dd></>}
         {item.rejectionReason && <><dt>{t('admin.reason')}</dt><dd>{item.rejectionReason}</dd></>}
       </dl>
       {item.documentDeleted ? <p className="muted">{t('admin.photoDeleted')}</p>

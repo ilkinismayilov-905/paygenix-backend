@@ -229,6 +229,8 @@ export const az: Record<keyof typeof en, string> = {
   'stories.failed': 'Bu hekayəni yükləmək alınmadı.',
   'stories.prev': 'Əvvəlki hekayə',
   'stories.next': 'Növbəti hekayə',
+  'stories.pause': 'Dayandır',
+  'stories.play': 'Davam et',
   'stories.close': 'Hekayələri bağla',
   'stories.end': 'Son hekayə: bağla',
   'promo.title': 'Promo hekayələr',

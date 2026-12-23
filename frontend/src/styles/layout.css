@@ -93,11 +93,14 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 .story-progress { position: absolute; inset: var(--space-2) var(--space-3) auto; display: flex; gap: 4px; z-index: 2; }
 .story-progress span { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.35); overflow: hidden; position: relative; }
 .story-progress span.done { background: #fff; }
-.story-progress span.current::after { content: ''; position: absolute; inset: 0; background: #fff; transform-origin: left; animation: story-fill linear forwards; }
+.story-progress span.current::after { content: ''; position: absolute; inset: 0; background: #fff; transform-origin: left; animation: story-fill var(--story-time, 0s) linear forwards; animation-play-state: var(--story-play, running); }
 @keyframes story-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .story-progress span.current::after { animation: none; transform: scaleX(0.5); } }
 .story-top { position: absolute; inset: var(--space-5) var(--space-3) auto; display: flex; justify-content: space-between; align-items: center; z-index: 3; }
 .story-title { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
+.story-controls { display: inline-flex; align-items: center; gap: var(--space-2); }
+.story-pause { background: rgb(0 0 0 / 0.5); border: 1px solid rgb(255 255 255 / 0.6); border-radius: 999px; color: #fff; font: inherit; font-size: var(--text-sm); min-height: 2.75rem; padding: 0 var(--space-3); cursor: pointer; }
+.story-pause:focus-visible, .story-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .story-close { background: none; border: 0; color: #fff; font-size: 2rem; line-height: 1; width: 2.75rem; height: 2.75rem; cursor: pointer; }
 .story-media { position: absolute; inset: 0; display: grid; place-items: center; }
 .story-media img, .story-media video { max-width: 100%; max-height: 100%; object-fit: contain; }
