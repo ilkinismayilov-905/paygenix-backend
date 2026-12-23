@@ -87,7 +87,7 @@ test('an operator answer that is lost: the amount is held, and Pay again complet
   expect((await cardsOf(user))[0].amount).toBe('20.00')
 
   // the PIN stays entered: "Press Pay again" is all it takes
-  await page.getByRole('button', { name: 'Pay' }).click()
+  await page.getByRole('button', { name: 'Pay', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Payment made' })).toBeVisible()
   expect((await cardsOf(user))[0].amount).toBe('20.05') // charged once, plus 0.5% cashback
 })
