@@ -68,7 +68,8 @@ public class ChangePinController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OTP sent and recovery flow started"),
-            @ApiResponse(responseCode = "403", description = "No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin"),
+            @ApiResponse(responseCode = "403", description = "No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin. "
+                    + "Or the password was reset in the last 24 hours (PIN_RECOVERY_ON_HOLD), with Retry-After"),
             @ApiResponse(responseCode = "429", description = "Code requested within the last minute (OTP_SEND_TOO_FREQUENT), with Retry-After")
     })
     @PostMapping
@@ -131,7 +132,8 @@ public class ChangePinController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Identity re-verified; ready to set a new PIN"),
             @ApiResponse(responseCode = "400", description = "Missing or malformed credential (VALIDATION_FAILED)"),
-            @ApiResponse(responseCode = "403", description = "Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH)"),
+            @ApiResponse(responseCode = "403", description = "Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH), "
+                    + "or the password was reset in the last 24 hours (PIN_RECOVERY_ON_HOLD), with Retry-After"),
             @ApiResponse(responseCode = "404", description = "No such flow for this user (NOT_FOUND)"),
             @ApiResponse(responseCode = "409", description = "OTP not verified yet or already re-authenticated (INVALID_STEP)"),
             @ApiResponse(responseCode = "410", description = "Flow expired (FLOW_EXPIRED)"),

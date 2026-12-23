@@ -14,6 +14,7 @@ export const routes = [
         children: [
           { path: '/sign-in', lazy: page(() => import('./routes/SignIn')) },
           { path: '/sign-up', lazy: page(() => import('./routes/SignUp')) },
+          { path: '/reset-password', lazy: page(() => import('./routes/ResetPassword')) },
         ],
       },
       { path: '/oauth2/callback', lazy: page(() => import('./routes/OAuthCallback')) },
@@ -36,6 +37,7 @@ export const routes = [
             { path: '/settings/profile', lazy: page(() => import('./routes/Profile')) },
             { path: '/pin/setup', lazy: page(() => import('./routes/PinSetup')) },
             { path: '/settings/pin', lazy: page(() => import('./routes/ChangePin')) },
+            { path: '/settings/password', lazy: page(() => import('./routes/ChangePassword')) },
             { path: '/settings/email', lazy: page(() => import('./routes/ChangeEmail')) },
             { path: '/settings/sessions', lazy: page(() => import('./routes/Sessions')) },
             { path: '/help/report', lazy: page(() => import('./routes/ReportProblem')) },

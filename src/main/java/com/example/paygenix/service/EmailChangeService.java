@@ -48,7 +48,7 @@ public class EmailChangeService {
     private final StringRedisTemplate redis;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
-    private final AfterCommitMail afterCommitMail;
+    private final BackgroundMail backgroundMail;
     private final SessionService sessionService;
     private final PinValidationService pinValidationService; // shares the PIN lockout with payments
     private final TransactionTemplate transactionTemplate;
@@ -130,7 +130,7 @@ public class EmailChangeService {
         sessionService.revokeAll(userId);
         log.info("Email changed for user {}", userId);
         // the change is confirmed by the new address; a mail outage must not undo it
-        afterCommitMail.send("the email-change notice for user " + userId, () -> emailService.sendEmailChanged(oldEmail));
+        backgroundMail.sendAfterCommit("the email-change notice for user " + userId, () -> emailService.sendEmailChanged(oldEmail));
     }
 
     private static ApiException emailTaken() {

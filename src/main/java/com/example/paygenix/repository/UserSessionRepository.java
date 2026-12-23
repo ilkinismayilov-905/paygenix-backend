@@ -33,6 +33,10 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
     int revokeAll(Long userId, Instant now);
 
     @Modifying
+    @Query("UPDATE UserSession s SET s.revokedAt = :now WHERE s.userId = :userId AND s.id <> :keep AND s.revokedAt IS NULL")
+    int revokeOthers(Long userId, UUID keep, Instant now);
+
+    @Modifying
     @Query("DELETE FROM UserSession s WHERE s.expiresAt < :cutoff OR s.revokedAt < :cutoff")
     int deleteEndedBefore(Instant cutoff);
 }

@@ -55,9 +55,10 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-152 | Dependency advisories that failed the CI scan: Spring Boot 4.0.11 (with Tomcat 11.0.30), vite 8.3.7, parse5 8.1.1 |
 | T-149 | Audit of `main` (security, money, frontend, deploy). The ranked findings went to the owner in chat; each fix is its own task from T-153 on |
 | T-153 | A phone payment's hold is returned or paid out exactly once when confirms, retries and reconciliation overlap: settle and release re-read the flow under its lock; `spring.jpa.open-in-view=false`, so waiting for the operator, Stripe or storage holds no database connection |
-| T-154 | Sign-up mails capped at 5 a day per email and 20 an hour per client address (`SIGN_UP_MAIL_IP_MAX`, `SIGN_UP_MAIL_LIMIT` 429 + Retry-After); no database connection waits for the mail server: codes are sent outside a transaction, notices about a committed change on their own threads (`AfterCommitMail`, best effort) |
+| T-154 | Sign-up mails capped at 5 a day per email and 20 an hour per client address (`CODE_MAIL_IP_MAX`, `SIGN_UP_MAIL_LIMIT` 429 + Retry-After); no database connection waits for the mail server: codes are sent outside a transaction, notices about a committed change on their own threads (`BackgroundMail`, best effort) |
+| T-155 | Forgot password (`/reset-password`: emailed code, same answer for every email, signs out every device) and change password (`/settings/password`: current password, signs out the other devices). For 24 hours after a reset a forgotten PIN cannot be recovered (`PIN_RECOVERY_ON_HOLD`), so a stolen mailbox alone never yields the PIN. Code mails share one limiter (`RateLimiter`, `CODE_MAIL_IP_MAX`) |
 
-New tasks are numbered from T-155 on.
+New tasks are numbered from T-156 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

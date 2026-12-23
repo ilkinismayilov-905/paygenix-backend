@@ -105,6 +105,7 @@ export default function Profile() {
         <h2 id="security">{t('profile.security')}</h2>
         <ul className="settings-links">
           <li><Link to="/settings/email">{t('changeEmail.link')}</Link></li>
+          <li><Link to="/settings/password">{t('password.link')}</Link></li>
           <li><Link to="/settings/pin">{t('changePin.link')}</Link></li>
           <li><Link to="/settings/sessions">{t('sessions.link')}</Link></li>
           <li><Link to="/settings/verify">{t('verify.link')}</Link></li>

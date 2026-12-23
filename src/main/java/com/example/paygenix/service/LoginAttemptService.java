@@ -80,6 +80,11 @@ public class LoginAttemptService {
         redis.execute(REFUND_ATTEMPT, List.of(ipKey(clientIp)));
     }
 
+    /** After a password reset: guesses at the old password no longer keep the owner out. */
+    void clearLock(String email) {
+        redis.delete(key(email));
+    }
+
     private static String key(String email) {
         return KEY_PREFIX + email.trim().toLowerCase(Locale.ROOT);
     }

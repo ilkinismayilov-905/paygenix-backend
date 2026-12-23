@@ -32,7 +32,7 @@ type Step =
   | 'done'
 
 // After these the recovery flow cannot continue: back to forgotStart for a new code.
-const RESTART = new Set(['FLOW_EXPIRED', 'NOT_FOUND', 'TOO_MANY_ATTEMPTS', 'INVALID_STEP'])
+const RESTART = new Set(['FLOW_EXPIRED', 'NOT_FOUND', 'TOO_MANY_ATTEMPTS', 'INVALID_STEP', 'PIN_RECOVERY_ON_HOLD'])
 
 const oauthErrors: Record<string, MessageKey> = {
   wrong_google_account: 'changePin.wrongGoogle',
@@ -70,6 +70,7 @@ function message(code: string | undefined, res?: Response): string {
     case 'INVALID_REAUTH': return t('changePin.reauthInvalid')
     case 'LOGIN_LOCKED':
     case 'LOGIN_RATE_LIMITED': return t('signIn.tooMany', { minutes: (res && retryAfterMinutes(res)) ?? 15 })
+    case 'PIN_RECOVERY_ON_HOLD': return t('changePin.onHold', { hours: Math.ceil(((res && retryAfterMinutes(res)) ?? 1440) / 60) })
     case 'PIN_UNCHANGED': return t('changePin.unchanged')
     case 'PIN_MISMATCH': return t('signUp.pinMismatch')
     case 'VALIDATION_FAILED': return t('signUp.pinInvalid')

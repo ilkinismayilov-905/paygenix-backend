@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // T-154: sign-up mails are capped per email and per client address, and a slow mail server holds no database connection.
-@TestPropertySource(properties = "SIGN_UP_MAIL_IP_MAX=20")
+@TestPropertySource(properties = "CODE_MAIL_IP_MAX=20")
 class SignUpMailTest extends IntegrationTest {
 
     private static final AtomicInteger NEXT = new AtomicInteger(1);
@@ -60,7 +60,7 @@ class SignUpMailTest extends IntegrationTest {
         for (String email : new String[]{randomEmail(), createUser().getEmail()}) {
             for (int i = 0; i < 5; i++) {
                 signUp(email, freshIp()).andExpect(status().isOk());
-                redis.delete("onb:otp:send:" + email); // a minute passes
+                redis.delete("code-mails:cooldown:sign-up:" + email); // a minute passes
             }
             signUp(email, freshIp())
                     .andExpect(status().isTooManyRequests())

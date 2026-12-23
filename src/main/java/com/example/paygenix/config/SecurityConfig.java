@@ -104,6 +104,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/legal/terms", "/api/v1/legal/privacy").permitAll()
                         // one-time link in the PIN-changed email works without signing in (T-139)
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/sessions/revoke-by-token").permitAll()
+                        // forgot password: the emailed code is the proof (T-155)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset", "/api/v1/auth/password-reset/*").permitAll()
                         .requestMatchers("/api/v1/onboarding/**").hasAuthority("onboarding")
                         .requestMatchers("/api/v1/**").hasAnyRole("USER_ROLE", "ADMIN_ROLE")
                         .anyRequest().authenticated()
