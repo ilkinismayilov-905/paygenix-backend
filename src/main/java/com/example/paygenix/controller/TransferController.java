@@ -35,7 +35,7 @@ public class TransferController {
 
     @Operation(
             summary = "Create a new transfer",
-            description = "Moves money from one of the caller's cards to any card in the same currency, confirmed with the caller's PIN. A 2% commission is added to the debit."
+            description = "Moves money from one of the caller's cards to any card in the same currency, confirmed with the caller's PIN. A commission is added to the debit: 2% by default (GET /api/v1/fees), at least 0.01."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Transfer completed successfully"),

@@ -6,7 +6,7 @@ import { api, retryAfterMinutes } from '../api/client'
 import { t } from '../i18n'
 import { Button, formatMoney, PinInput, TextField, type Currency } from '../ui'
 import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal, type MoneyAlert } from './money'
-import { addAmounts, percentOf, useFees } from './fees'
+import { addAmounts, commissionOf, useFees } from './fees'
 import { CardsGate, MoneyDone, MoneyError } from './MoneyViews'
 
 type Done = { amount: string; currency: Currency; last4: string }
@@ -37,7 +37,7 @@ export default function Transfer() {
   const from = Array.isArray(cards) ? pickCard(cards, fromCardId) : undefined
   const fees = useFees()
   const typed = amountSchema.safeParse(useWatch({ control, name: 'amount' }))
-  const fee = fees && typed.success ? percentOf(typed.data, fees.commissionPercent) : null
+  const fee = fees && typed.success ? commissionOf(typed.data, fees.commissionPercent) : null
 
   const send = async (form: Form) => {
     setError(null)

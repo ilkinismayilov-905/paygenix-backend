@@ -23,6 +23,7 @@ public record FeeProperties(
         BigDecimal cashbackPercent
 ) {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final BigDecimal MIN_COMMISSION = new BigDecimal("0.01");
 
     // "0.50" must pass @Digits(fraction = 1) like "0.5" does
     public FeeProperties {
@@ -30,8 +31,10 @@ public record FeeProperties(
         cashbackPercent = cashbackPercent == null ? null : cashbackPercent.stripTrailingZeros();
     }
 
+    /** At least 0.01 while the rate is above zero, so splitting a transfer into tiny ones does not avoid it (T-157). */
     public BigDecimal commissionOf(BigDecimal amount) {
-        return percentOf(amount, commissionPercent);
+        BigDecimal commission = percentOf(amount, commissionPercent);
+        return commissionPercent.signum() > 0 && amount.signum() > 0 ? commission.max(MIN_COMMISSION) : commission;
     }
 
     public BigDecimal cashbackOf(BigDecimal amount) {

@@ -86,6 +86,20 @@ class TransferValidationTest extends IntegrationTest {
     }
 
     @Test
+    void aSmallTransferStillPaysACent() throws Exception {
+        User sender = createUser();
+        String from = issueCard(sender, "AZN");
+        String to = issueCard(createUser(), "AZN");
+        setBalance(from, "1.00");
+
+        transfer(sender, from, to, "0.25", PIN).andExpect(status().isOk());
+
+        assertThat(balanceOf(from)).isEqualByComparingTo("0.74");
+        assertThat(balanceOf(to)).isEqualByComparingTo("0.25");
+        assertBooksBalanced();
+    }
+
+    @Test
     void largeTransferCommissionFitsTheColumn() throws Exception {
         User sender = createUser();
         String from = issueCard(sender, "AZN");

@@ -21,7 +21,7 @@ public class FeeController {
 
     private final FeeProperties fees;
 
-    @Operation(summary = "Fee rates (T-129)", description = "commissionPercent is added to every transfer; cashbackPercent of "
+    @Operation(summary = "Fee rates (T-129)", description = "commissionPercent is added to every transfer, at least 0.01 while the rate is above zero; cashbackPercent of "
             + "every phone payment comes back to the card. Amounts round half-even to 2 decimals.")
     @GetMapping
     public ResponseEntity<ApiResponseData<FeesResponse>> fees() {

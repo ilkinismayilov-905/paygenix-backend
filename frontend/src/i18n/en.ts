@@ -31,7 +31,7 @@ export const en = {
   'money.amount': 'Amount',
   'money.amountInvalid': 'Enter an amount like 10 or 10.50.',
   'transfer.feeHint': 'A fee is added to this amount.',
-  'transfer.feeRate': 'A {percent}% fee is added to this amount.',
+  'transfer.feeRate': 'A {percent}% fee, at least 0.01, is added to this amount.',
   'transfer.feeTotal': 'Fee {percent}%: {fee}. Total: {total}.',
   'pay.cashbackHint': '{percent}% of every payment comes back to your card.',
   'pay.expired': 'This payment was not confirmed within 15 minutes. Enter the details again.',

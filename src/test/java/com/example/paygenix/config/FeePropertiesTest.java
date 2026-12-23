@@ -18,9 +18,18 @@ class FeePropertiesTest {
     @Test
     void commissionRoundsHalfEven() {
         assertThat(fees.commissionOf(new BigDecimal("10.00"))).isEqualByComparingTo("0.20");
-        assertThat(fees.commissionOf(new BigDecimal("0.25"))).isEqualByComparingTo("0.00"); // 0.005 -> even 0.00
+        assertThat(fees.commissionOf(new BigDecimal("1.25"))).isEqualByComparingTo("0.02"); // 0.025 -> even 0.02
         assertThat(fees.commissionOf(new BigDecimal("0.75"))).isEqualByComparingTo("0.02"); // 0.015 -> even 0.02
         assertThat(fees.commissionOf(new BigDecimal("50000.00"))).isEqualByComparingTo("1000.00");
+    }
+
+    // T-157: otherwise a transfer split into parts of 0.25 pays no commission
+    @Test
+    void aCommissionIsAtLeastOneCentUnlessTheRateIsZero() {
+        assertThat(fees.commissionOf(new BigDecimal("0.25"))).isEqualByComparingTo("0.01");
+        assertThat(fees.commissionOf(new BigDecimal("0.01"))).isEqualByComparingTo("0.01");
+        FeeProperties free = new FeeProperties(BigDecimal.ZERO, new BigDecimal("0.5"));
+        assertThat(free.commissionOf(new BigDecimal("0.25"))).isEqualByComparingTo("0.00");
     }
 
     @Test

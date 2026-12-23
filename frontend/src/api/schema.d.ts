@@ -143,7 +143,7 @@ export interface paths {
         put?: never;
         /**
          * Create a new transfer
-         * @description Moves money from one of the caller's cards to any card in the same currency, confirmed with the caller's PIN. A 2% commission is added to the debit.
+         * @description Moves money from one of the caller's cards to any card in the same currency, confirmed with the caller's PIN. A commission is added to the debit: 2% by default (GET /api/v1/fees), at least 0.01.
          */
         post: operations["createTransfer"];
         delete?: never;
@@ -1058,7 +1058,7 @@ export interface paths {
         };
         /**
          * Fee rates (T-129)
-         * @description commissionPercent is added to every transfer; cashbackPercent of every phone payment comes back to the card. Amounts round half-even to 2 decimals.
+         * @description commissionPercent is added to every transfer, at least 0.01 while the rate is above zero; cashbackPercent of every phone payment comes back to the card. Amounts round half-even to 2 decimals.
          */
         get: operations["fees"];
         put?: never;
