@@ -64,8 +64,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-160 | The API container runs as a non-root user without capabilities; CI builds the production image and checks that (`api-image`); the deploy workflow takes only commits of `main` with green CI, uses plain ssh with a pinned host key instead of third-party actions, and leaves the server's `.env` alone |
 | T-161 | Setting the first PIN of a Google account mails the owner, with the same sign-out-everywhere link as a PIN change |
 | T-162 | A payment or transfer whose answer was lost is no longer shown as failed; while a phone payment may still complete, starting another one needs a separate yes |
+| T-163 | Transfer ids carry a full random UUID (the column is unique, short ones could repeat); the API refuses to start with a `JWT_SECRET` under 32 bytes |
 
-New tasks are numbered from T-163 on.
+New tasks are numbered from T-164 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

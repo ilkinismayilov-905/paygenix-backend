@@ -67,10 +67,11 @@ public class TransactionService {
     }
 
 
+    // the column is unique: a full random UUID, since a short one would repeat and fail a transfer (T-163)
     public String generateTransactionId() {
         return "TXN-" +
                 LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) +
                 "-" +
-                UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                UUID.randomUUID().toString().replace("-", "").toUpperCase();
     }
 }
