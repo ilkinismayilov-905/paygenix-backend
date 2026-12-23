@@ -63,6 +63,27 @@ class ChangePinTest extends IntegrationTest {
     @Autowired OAuth2FailureHandler oAuth2FailureHandler;
     @Autowired OAuthCodeService oAuthCodeService;
 
+    // T-161: a stolen session could set the first PIN of a Google account without its owner noticing
+    @Test
+    void settingTheFirstPinTellsTheOwnerWithASignOutEverywhereLink() throws Exception {
+        User user = createUser();
+        user.setPinHash(null);
+        userRepository.save(user);
+        JwtTokenResponse phone = sessionService.start(user, "phone");
+        String body = "{\"pin\":\"" + PIN + "\"}";
+
+        mockMvc.perform(post("/api/v1/user/pin").header("Authorization", "Bearer " + phone.token())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+
+        ArgumentCaptor<String> link = ArgumentCaptor.forClass(String.class);
+        verify(emailService, timeout(5000)).sendFirstPinSet(eq(user.getEmail()), link.capture());
+        String token = UriComponentsBuilder.fromUriString(link.getValue()).build().getQueryParams().getFirst("token");
+        mockMvc.perform(post("/api/v1/auth/sessions/revoke-by-token").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + token + "\"}")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + phone.token()))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void normalChangeChecksCurrentPinAndSendsWorkingSignOutEverywhereLink() throws Exception {
         User user = createUser();

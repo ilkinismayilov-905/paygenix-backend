@@ -31,10 +31,11 @@ class EmailServiceTest {
         service.sendEmailChangeCode("user@example.test", "654321");
         service.sendKycDecision("user@example.test", true, null);
         service.sendPinChanged("user@example.test", "https://example.test/security/sign-out?token=abc");
+        service.sendFirstPinSet("user@example.test", "https://example.test/security/sign-out?token=abc");
         service.sendAdminEmailAssigned("user@example.test");
 
         assertThat(sender.sent)
-                .hasSize(7)
+                .hasSize(8)
                 .allSatisfy(msg -> {
                     assertThat(msg.getFrom()).isEqualTo("Paygenix <noreply@example.test>");
                     assertThat(msg.getTo()).containsExactly("user@example.test");
