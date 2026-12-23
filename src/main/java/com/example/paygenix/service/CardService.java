@@ -1,5 +1,9 @@
 package com.example.paygenix.service;
 
+import org.springframework.http.HttpStatus;
+import java.time.Duration;
+import com.example.paygenix.repository.UserRepository;
+import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.dto.request.CardRequest;
 import com.example.paygenix.dto.response.ActivityItem;
 import com.example.paygenix.dto.response.ActivityPage;
@@ -46,7 +50,13 @@ public class CardService {
     private static final int VALID_YEARS = 4;
     private static final int MAX_ISSUE_ATTEMPTS = 5;
 
+    // T-156: a closed card stays in the table, so opening and closing in a loop is capped as well
+    static final int MAX_OPEN_CARDS = 10;
+    static final int MAX_CARDS_PER_DAY = 20;
+
     private final CardRepository cardRepository;
+    private final UserRepository userRepository;
+    private final RateLimiter rateLimiter;
     private final CardConverter converter;
     private final PanService panService;
     private final EntityManager entityManager;
@@ -56,6 +66,14 @@ public class CardService {
 
     @Transactional
     public IssuedCardResponse issueCard(User owner, CardRequest request) {
+        // locked, so parallel requests are counted one after another
+        userRepository.findByIdForUpdate(owner.getId()).orElseThrow(() -> new NotFoundException("User not found"));
+        if (cardRepository.countByOwnerId(owner.getId()) >= MAX_OPEN_CARDS) {
+            throw new ApiException(HttpStatus.CONFLICT, "CARD_LIMIT", "An account can have at most " + MAX_OPEN_CARDS + " open cards");
+        }
+        rateLimiter.count("cards:issued:" + owner.getId(), MAX_CARDS_PER_DAY, Duration.ofDays(1),
+                "CARD_ISSUE_LIMIT", "Too many new cards today, try again later");
+
         String pan;
         String panHmac;
         int attempts = 0;

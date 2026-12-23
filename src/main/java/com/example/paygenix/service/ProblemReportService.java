@@ -1,5 +1,6 @@
 package com.example.paygenix.service;
 
+import java.time.Duration;
 import com.example.paygenix.dto.request.CreateProblemReportRequest;
 import com.example.paygenix.dto.response.ProblemReportResponse;
 import com.example.paygenix.entity.ProblemReport;
@@ -22,10 +23,14 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ProblemReportService {
 
-    private final ProblemReportRepository repository;
+    static final int MAX_REPORTS_PER_DAY = 10; // T-156
 
-    public ProblemReportService(ProblemReportRepository repository) {
+    private final ProblemReportRepository repository;
+    private final RateLimiter rateLimiter;
+
+    public ProblemReportService(ProblemReportRepository repository, RateLimiter rateLimiter) {
         this.repository = repository;
+        this.rateLimiter = rateLimiter;
     }
 
     @Transactional
@@ -35,8 +40,11 @@ public class ProblemReportService {
         if (req.category() == null) throw new InvalidReportCategoryException();
         if (req.message() == null || req.message().isBlank()) throw new InvalidReportMessageException();
 
+        Long userId = getCurrentUser().getId();
+        rateLimiter.count("reports:" + userId, MAX_REPORTS_PER_DAY, Duration.ofDays(1),
+                "PROBLEM_REPORT_LIMIT", "Too many problem reports today, try again later");
         ProblemReport report = new ProblemReport(
-                getCurrentUser().getId(),
+                userId,
                 req.category(),
                 req.message().trim(),
                 req.referenceId() == null || req.referenceId().isBlank() ? null : req.referenceId().trim()

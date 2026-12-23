@@ -45,7 +45,9 @@ public class CardController {
             @ApiResponse(responseCode = "201", description = "Card issued"),
             @ApiResponse(responseCode = "400", description = "Invalid request payload, or Idempotency-Key header blank or over 255 characters (INVALID_IDEMPOTENCY_KEY)"),
             @ApiResponse(responseCode = "401", description = "Unauthorized access"),
-            @ApiResponse(responseCode = "422", description = "Idempotency-Key already used for a different request")
+            @ApiResponse(responseCode = "409", description = "The user already has 10 open cards (CARD_LIMIT)"),
+            @ApiResponse(responseCode = "422", description = "Idempotency-Key already used for a different request"),
+            @ApiResponse(responseCode = "429", description = "More than 20 cards issued in a day (CARD_ISSUE_LIMIT), with Retry-After")
     })
     @PostMapping
     public ResponseEntity<ApiResponseData<IssuedCardResponse>> issueCard(

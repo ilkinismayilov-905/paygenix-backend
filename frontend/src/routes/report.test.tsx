@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { signedIn, signedOut } from '../auth/session'
 import { routes } from '../router'
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 const ok = (data: unknown) => json(200, { data })
 
 let report: () => Response | Promise<Response>
@@ -60,4 +60,13 @@ test('a failed send keeps the form and says so', async () => {
   submit()
   expect(await screen.findByText(/The report was not sent/)).toBeInTheDocument()
   expect(screen.getByLabelText('Tell us what happened')).toHaveValue('Declined')
+})
+
+test('the daily limit says when to try again', async () => {
+  report = () => json(429, { code: 'PROBLEM_REPORT_LIMIT' }, { 'Retry-After': '5400' })
+  open()
+  fireEvent.change(await screen.findByLabelText('What went wrong?'), { target: { value: 'CARD_NOT_WORKING' } })
+  fireEvent.change(screen.getByLabelText('Tell us what happened'), { target: { value: 'Declined' } })
+  submit()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 2 h.')
 })

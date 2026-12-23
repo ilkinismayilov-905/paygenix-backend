@@ -2686,6 +2686,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataCreateProblemReportResponse"];
                 };
             };
+            /** @description More than 10 reports in a day (PROBLEM_REPORT_LIMIT), with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataCreateProblemReportResponse"];
+                };
+            };
         };
     };
     getAllProfiles: {
@@ -3684,8 +3693,26 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataIssuedCardResponse"];
                 };
             };
+            /** @description The user already has 10 open cards (CARD_LIMIT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataIssuedCardResponse"];
+                };
+            };
             /** @description Idempotency-Key already used for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataIssuedCardResponse"];
+                };
+            };
+            /** @description More than 20 cards issued in a day (CARD_ISSUE_LIMIT), with Retry-After */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

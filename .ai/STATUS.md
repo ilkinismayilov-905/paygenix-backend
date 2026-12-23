@@ -57,8 +57,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-153 | A phone payment's hold is returned or paid out exactly once when confirms, retries and reconciliation overlap: settle and release re-read the flow under its lock; `spring.jpa.open-in-view=false`, so waiting for the operator, Stripe or storage holds no database connection |
 | T-154 | Sign-up mails capped at 5 a day per email and 20 an hour per client address (`CODE_MAIL_IP_MAX`, `SIGN_UP_MAIL_LIMIT` 429 + Retry-After); no database connection waits for the mail server: codes are sent outside a transaction, notices about a committed change on their own threads (`BackgroundMail`, best effort) |
 | T-155 | Forgot password (`/reset-password`: emailed code, same answer for every email, signs out every device) and change password (`/settings/password`: current password, signs out the other devices). For 24 hours after a reset a forgotten PIN cannot be recovered (`PIN_RECOVERY_ON_HOLD`), so a stolen mailbox alone never yields the PIN. Code mails share one limiter (`RateLimiter`, `CODE_MAIL_IP_MAX`) |
+| T-156 | At most 10 open cards (`CARD_LIMIT`), 20 new cards a day (`CARD_ISSUE_LIMIT`) and 10 problem reports a day (`PROBLEM_REPORT_LIMIT`) per user |
 
-New tasks are numbered from T-156 on.
+New tasks are numbered from T-157 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

@@ -19,5 +19,7 @@ public interface CardRepository extends JpaRepository<Cards, Long> {
 
     List<Cards> findByOwnerId(Long ownerId);
 
+    long countByOwnerId(Long ownerId); // open cards only, like every JPA query on Cards
+
     Optional<Cards> findByIdAndOwnerId(Long id, Long ownerId);
 }
