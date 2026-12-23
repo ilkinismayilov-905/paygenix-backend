@@ -67,7 +67,7 @@ export default function Transfer() {
         case 'PIN_NOT_SET': setError({ message: t('money.pinNotSet'), code }); return
         case 'LEGAL_ACCEPTANCE_REQUIRED': if (!(await recheckLegal())) setError({ message: t('money.legal'), code }); return
         case 'RESOURCE_BUSY': setError({ message: t('money.busy'), code }); return
-        default: setError({ message: t('transfer.rejected'), code })
+        default: setError({ message: t(response.status >= 500 ? 'transfer.failed' : 'transfer.rejected'), code })
       }
     } catch {
       setError({ message: t('transfer.failed') }) // the key is kept: pressing Send again is a safe retry

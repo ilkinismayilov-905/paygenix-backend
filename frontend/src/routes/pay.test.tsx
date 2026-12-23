@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { signedIn, signedOut } from '../auth/session'
@@ -71,7 +71,7 @@ test('confirm keeps one key per flow across a network error and a wrong PIN', as
   await details()
   await screen.findByRole('heading', { name: 'Confirm payment' })
   enterPin(); pay()
-  expect(await screen.findByText(/did not go through/)).toBeInTheDocument()
+  expect(await screen.findByText(/could not tell whether the payment went through/)).toBeInTheDocument()
   pay()
   expect(await screen.findByText('Wrong PIN. Try again.')).toBeInTheDocument()
   enterPin('111111'); pay()
@@ -209,4 +209,37 @@ test('403 LEGAL_ACCEPTANCE_REQUIRED on initiate or confirm re-checks /auth/me an
   pendingLegal = [{ type: 'TERMS', version: '2' }]
   pay()
   expect(await screen.findByRole('heading', { name: 'Updated Terms' })).toHaveFocus()
+})
+
+// T-162: the first payment may still complete, so a second one must be a deliberate choice
+const lost: [string, () => Response][] = [
+  ['an operator timeout', () => json(504, { code: 'PROVIDER_TIMEOUT' })],
+  ['a lost answer', () => { throw new TypeError('offline') }],
+  ['a server error', () => json(500, {})],
+]
+test.each(lost)('after %s, a new payment needs a separate yes', async (_, answer) => {
+  confirm = answer
+  await details()
+  await screen.findByRole('heading', { name: 'Confirm payment' })
+  enterPin(); pay()
+  fireEvent.click(await screen.findByRole('button', { name: 'New payment' }))
+  expect(screen.queryByRole('button', { name: 'Change details' })).toBeNull()
+  const dialog = within(await screen.findByRole('dialog', { name: 'Start a new payment?' }))
+  expect(dialog.getByText(/may still go through/)).toBeInTheDocument()
+
+  // staying keeps the same payment: Pay retries it with the same key
+  fireEvent.click(dialog.getByRole('button', { name: 'Go back' }))
+  pay()
+  await vi.waitFor(() => expect(confirms()).toHaveLength(2))
+  expect(confirms()[1]).toMatchObject({ key: confirms()[0]!.key, body: { flowId: 'flow-1' } })
+
+  // a wrong PIN on the retry says nothing about the first try, so the warning stays
+  confirm = () => json(403, { code: 'INVALID_PIN' })
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled())
+  pay()
+  await screen.findByText('Wrong PIN. Try again.')
+  fireEvent.click(screen.getByRole('button', { name: 'New payment' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start new payment' }))
+  expect(await screen.findByLabelText('Phone number')).toHaveValue('')
+  expect(screen.getByLabelText('Amount')).toHaveValue('')
 })
