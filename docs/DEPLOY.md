@@ -133,7 +133,7 @@ Then in a browser:
 ## 6. Operate
 
 - **Logs:** `docker compose logs -f paygenix-app`. Each line carries the request id that the response returned in
-  `X-Request-Id`.
+  `X-Request-Id`. The web container logs each request without its query string, which can hold one-time codes.
 - **Metrics:** `docker compose --profile monitoring up -d prometheus`, then `ssh -L 9090:127.0.0.1:9090 server` and
   open http://localhost:9090. Watch these:
   - `paygenix_auth_logins_total{outcome="rate_limited"}`;
@@ -144,7 +144,8 @@ Then in a browser:
   - the `s3data` volume;
   - `.env`.
 
-  Copy all three off the server.
+  Copy all three off the server. Redis needs no backup: its volume `redisdata` holds only short-lived data (attempt
+  limits, emailed codes, sign-out links).
 - **Updates:** use the workflow below, or by hand: `git checkout main && git pull && docker compose --profile storage
   --profile tls up -d --build`. Flyway migrates on start. Run one API instance only, and do not run the old and new
   versions side by side during a migration.

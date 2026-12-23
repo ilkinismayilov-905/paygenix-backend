@@ -17,6 +17,11 @@ services:
     image: redis:7-alpine
     container_name: paygenix-redis
     restart: always
+    # attempt limits, emailed codes and sign-out links live only here, so they must outlive the container (T-165);
+    # the append-only file loses at most a second in a crash
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
 
@@ -184,6 +189,7 @@ networks:
 
 volumes:
   pgdata:
+  redisdata:
   s3data:
   caddydata:
   caddyconfig:
