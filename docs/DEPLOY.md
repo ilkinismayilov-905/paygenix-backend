@@ -145,8 +145,23 @@ Then in a browser:
   - `.env`.
 
   Copy all three off the server.
-- **Updates:** `git pull && docker compose --profile storage --profile tls up -d --build`. Flyway migrates on start.
-  Run one API instance only, and do not run the old and new versions side by side during a migration.
-- **The GitHub deploy workflow** (`.github/workflows/deploy.yaml`) is manual and predates this runbook: it copies to
-  `/root` and runs `docker compose down`. Rebuild it once the server exists, with a non-root user, these profiles, and
-  CI as a gate.
+- **Updates:** use the workflow below, or by hand: `git checkout main && git pull && docker compose --profile storage
+  --profile tls up -d --build`. Flyway migrates on start. Run one API instance only, and do not run the old and new
+  versions side by side during a migration.
+
+### Deploying from GitHub
+
+Actions → Deploy Paygenix → Run workflow, on `main`. It refuses a commit whose CI run on `main` is not green, checks out
+exactly that commit in `~/paygenix` on the server, rebuilds with the `storage` and `tls` profiles, and waits until the API
+is ready. It never touches the server's `.env`. Sections 1 to 4 must have been done once by hand.
+
+| Secret (Settings → Secrets and variables → Actions) | Value |
+|---|---|
+| `SERVER_HOST` | the server's name or address |
+| `SERVER_USER` | the non-root user of section 1, in the `docker` group; `root` is refused |
+| `SERVER_SSH_KEY` | the private half of a key made for this only (`ssh-keygen -t ed25519`) |
+| `SERVER_KNOWN_HOSTS` | the output of `ssh-keyscan -t ed25519 SERVER_HOST`, after comparing its fingerprint with the server's own (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) |
+
+The older `ENV_FILE` secret is no longer used; delete it. Membership in the `docker` group is as good as root on the
+server, so keep the key only in this secret. To have someone approve each deploy, add required reviewers to the
+`production` environment.

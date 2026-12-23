@@ -34,6 +34,22 @@ jobs:
       # Integration tests start Postgres and Redis via Testcontainers (Docker is available on ubuntu-latest).
       - run: ./mvnw -B -ntp verify
 
+  # The image production runs (docker-compose.yaml). The other jobs start the jar directly, so only this one notices a
+  # broken Dockerfile or a process that is root again (T-160).
+  api-image:
+    name: api-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: docker build -t paygenix-api:ci .
+      - name: Not root, cannot change the jar, has curl for the health check
+        run: >-
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges:true --entrypoint sh paygenix-api:ci
+          -ec 'test "$(id -u)" -ne 0; test -r app.jar; test ! -w app.jar; curl --version >/dev/null; java -version'
+
   frontend:
     name: frontend
     runs-on: ubuntu-latest
