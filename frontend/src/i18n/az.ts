@@ -34,7 +34,7 @@ export const az: Record<keyof typeof en, string> = {
   'money.amount': 'Məbləğ',
   'money.amountInvalid': '10 və ya 10.50 kimi məbləğ daxil edin.',
   'transfer.feeHint': 'Bu məbləğə komissiya əlavə olunur.',
-  'transfer.feeRate': 'Bu məbləğə {percent}% komissiya əlavə olunur.',
+  'transfer.feeRate': 'Bu məbləğə {percent}% komissiya (ən azı 0.01) əlavə olunur.',
   'transfer.feeTotal': 'Komissiya {percent}%: {fee}. Cəmi: {total}.',
   'pay.cashbackHint': 'Hər ödənişdən {percent}% keşbek kartınıza qayıdır.',
   'pay.expired': 'Bu ödəniş 15 dəqiqə ərzində təsdiqlənmədi. Məlumatları yenidən daxil edin.',

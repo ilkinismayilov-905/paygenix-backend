@@ -24,7 +24,7 @@ This roadmap orders the work by risk. Security and money correctness come before
 ## Key decisions
 
 - **Virtual cards only.** The system generates Luhn-valid card numbers and stores only the last four digits. No CVV is stored.
-- **Double-entry ledger.** Every money movement is a set of debit and credit entries that sum to zero. Commission (2%) goes to a fee revenue account. Cashback (0.5%) is funded by a marketing expense account. Rates come from configuration. Stripe funds pass through a clearing account. Rounding is HALF_EVEN to 2 decimals.
+- **Double-entry ledger.** Every money movement is a set of debit and credit entries that sum to zero. Commission (2%, at least 0.01) goes to a fee revenue account. Cashback (0.5%) is funded by a marketing expense account. Rates come from configuration. Stripe funds pass through a clearing account. Rounding is HALF_EVEN to 2 decimals.
 - **Top-ups through Stripe (sandbox).** The balance is credited only after a signature-verified, idempotently processed webhook, never from the client response.
 - **Phone top-up through a provider adapter**, with a mock provider for success, failure and timeout cases.
 - **No currency exchange.** Transfers between cards in different currencies are rejected with a clear error code.

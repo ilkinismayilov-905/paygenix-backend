@@ -44,4 +44,10 @@ export function percentOf(amount: string, percent: string): string {
   return fromCents(q)
 }
 
+/** The transfer fee: percentOf, but at least one cent while the rate is above zero, like the server (FeeProperties). */
+export function commissionOf(amount: string, percent: string): string {
+  const fee = percentOf(amount, percent)
+  return fee === '0.00' && toCents(amount) > 0n && /[1-9]/.test(percent) ? '0.01' : fee
+}
+
 export const addAmounts = (a: string, b: string) => fromCents(toCents(a) + toCents(b))
