@@ -107,4 +107,4 @@ docker compose --profile storage --profile tls up -d --build
 - Every request has an id: nginx sets `X-Request-Id`, the API prints it in each log line as `[id]` and returns it in
   the response, and the nginx access log ends with `rid=<id>`.
 
-The GitHub deploy workflow is manual only and predates the runbook (see the end of `docs/DEPLOY.md`).
+The GitHub deploy workflow is manual and deploys only commits of `main` with a green CI run (end of `docs/DEPLOY.md`).

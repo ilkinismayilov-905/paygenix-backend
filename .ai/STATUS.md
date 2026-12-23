@@ -61,8 +61,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-157 | A transfer commission is at least 0.01 while the rate is above zero, on the server and in the shown fee, so splitting a transfer no longer avoids it |
 | T-158 | The photo of an identity document is deleted 30 days after its review, the decision stays (`Housekeeping.purgeIdentityDocuments`); privacy text version 2 names all stored personal data, so every user accepts it before the next transfer or payment; cached legal texts are cleared on start; V24 |
 | T-159 | Locking and unlocking an account needs a reason and goes to the append-only audit log with the admin, like an email change; V25 |
+| T-160 | The API container runs as a non-root user without capabilities; CI builds the production image and checks that (`api-image`); the deploy workflow takes only commits of `main` with green CI, uses plain ssh with a pinned host key instead of third-party actions, and leaves the server's `.env` alone |
 
-New tasks are numbered from T-160 on.
+New tasks are numbered from T-161 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 
@@ -87,7 +88,7 @@ Done in PR #111 without a task id (number them if the old list had them):
 3. **Deploy (M11)** — **blocked: needs a server (SSH access), Stripe test keys and the Google OAuth client from the
    owner**, plus two DNS names (`APP_DOMAIN`, `MEDIA_DOMAIN`) for Google sign-in and Stripe webhooks; without them it
    can run on the server IP (T-147). Everything else is ready (T-146): follow `docs/DEPLOY.md`,
-   then rebuild `.github/workflows/deploy.yaml` (non-root user, the compose profiles, CI as a gate).
+   then set the four `SERVER_*` secrets and use the deploy workflow (rebuilt in T-160, not yet run against a server).
 4. **Real phone operator adapter** — **blocked: needs an operator (or aggregator) contract, API docs and test
    credentials.** The flow is ready for it (T-144): implement `PhoneTopUpProvider.topUp` / `status` with the reference as
    the operator's idempotency key and an HTTP timeout well under 2 minutes.

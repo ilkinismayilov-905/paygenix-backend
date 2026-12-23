@@ -81,6 +81,9 @@ services:
     build: .
     container_name: paygenix-api
     restart: always
+    # the image runs as a non-root user (Dockerfile) and needs no kernel privileges at all
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       - postgres-db
       - redis
