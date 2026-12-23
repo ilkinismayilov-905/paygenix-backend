@@ -41,7 +41,7 @@ public class OnboardingChangePinService {
     private final UserRepository userRepo;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
-    private final AfterCommitMail afterCommitMail;
+    private final BackgroundMail backgroundMail;
     private final OnboardingChangePinRepository changePinRepository;
     private final RedisTemplate<String, Object> redisTemplate;
     private final PinValidationService pinValidationService;
@@ -75,6 +75,8 @@ public class OnboardingChangePinService {
         if (user.getPinHash() == null) {
             throw PinRejectedException.notSet();
         }
+
+        pinValidationService.requireRecoveryAllowed(userId);
 
         enforceSendCoolDown(user.getEmail());
 
@@ -141,6 +143,7 @@ public class OnboardingChangePinService {
     public void reauthenticate(String flowId, Long userId, ChangePinReauthRequest request, String clientIp) {
         User user = userRepo.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+        pinValidationService.requireRecoveryAllowed(userId); // a flow may have started before the password reset
         OnboardingChangePin flow = getFlow(flowId, user.getEmail(), OnboardingChangePin.Step.OTP_VERIFIED);
 
         if (user.getProvider() == User.AuthProvider.GOOGLE) {
@@ -203,7 +206,7 @@ public class OnboardingChangePinService {
     }
 
     private void notifyPinChangedAfterCommit(Long userId, String email) {
-        afterCommitMail.send("the PIN-changed alert for user " + userId, () -> {
+        backgroundMail.sendAfterCommit("the PIN-changed alert for user " + userId, () -> {
             String url = UriComponentsBuilder.fromUriString(frontendUrl)
                     .path("/security/sign-out")
                     .queryParam("token", sessionService.issueSignOutAllToken(userId))

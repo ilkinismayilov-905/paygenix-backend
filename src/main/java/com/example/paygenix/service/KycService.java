@@ -55,7 +55,7 @@ public class KycService {
     private final KycDocumentStorage storage;
     private final StringRedisTemplate redis;
     private final EmailService emailService;
-    private final AfterCommitMail afterCommitMail;
+    private final BackgroundMail backgroundMail;
     private final TransactionTemplate transactionTemplate;
 
     @Transactional(readOnly = true)
@@ -192,7 +192,7 @@ public class KycService {
 
     // the decision stands without the mail; the user also sees it in the app
     private void notifyAfterCommit(String email, boolean approved, String reason) {
-        afterCommitMail.send("a KYC decision", () -> emailService.sendKycDecision(email, approved, reason));
+        backgroundMail.sendAfterCommit("a KYC decision", () -> emailService.sendKycDecision(email, approved, reason));
     }
 
     private String fullNameOf(User owner) {

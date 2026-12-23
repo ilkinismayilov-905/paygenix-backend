@@ -70,6 +70,79 @@
     "description" : "Change PIN with the current PIN, or recover a forgotten PIN with email OTP and re-authentication"
   } ],
   "paths" : {
+    "/api/v1/user/password" : {
+      "put" : {
+        "tags" : [ "User Management" ],
+        "summary" : "Change the login password",
+        "description" : "Needs the current password (counted with the login attempts). Signs out every other device and mails the owner.",
+        "operationId" : "changePassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Password changed",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Same as the current one (PASSWORD_UNCHANGED) or outside the rules (VALIDATION_FAILED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Wrong current password (INVALID_PASSWORD)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Google account without a password (PASSWORD_NOT_SET)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many attempts (LOGIN_LOCKED or LOGIN_RATE_LIMITED), with Retry-After",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
     "/api/v1/onboarding/{flowId}/username" : {
       "put" : {
         "tags" : [ "Onboarding" ],
@@ -332,7 +405,7 @@
             }
           },
           "403" : {
-            "description" : "No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin",
+            "description" : "No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin. Or the password was reset in the last 24 hours (PIN_RECOVERY_ON_HOLD), with Retry-After",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1632,7 +1705,7 @@
             }
           },
           "403" : {
-            "description" : "Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH)",
+            "description" : "Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH), or the password was reset in the last 24 hours (PIN_RECOVERY_ON_HOLD), with Retry-After",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -2092,6 +2165,86 @@
           },
           "401" : {
             "description" : "Missing, invalid, expired or revoked (INVALID_REFRESH_TOKEN), reused (REFRESH_TOKEN_REUSED), or from an origin that is not allowed (REFRESH_ORIGIN_REJECTED)"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset" : {
+      "post" : {
+        "tags" : [ "Authentication" ],
+        "summary" : "Forgot password: send a code",
+        "description" : "Returns a flow ID for the next step. The answer is the same whether or not the email has an account; a Google account is mailed a reminder to sign in with Google instead of a code.",
+        "operationId" : "startPasswordReset",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Accepted; a code is mailed if the email has a password account",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataString"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid email format (VALIDATION_FAILED)"
+          },
+          "429" : {
+            "description" : "Asked for this email in the last minute (OTP_SEND_TOO_FREQUENT), more than 5 a day for one email or 20 an hour from one address (PASSWORD_RESET_LIMIT); see Retry-After"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/{flowId}" : {
+      "post" : {
+        "tags" : [ "Authentication" ],
+        "summary" : "Forgot password: set a new one",
+        "description" : "Checks the emailed code (10 minutes, 5 tries) and sets the password. Signs out every device and closes forgot-PIN recovery for 24 hours.",
+        "operationId" : "resetPassword",
+        "parameters" : [ {
+          "name" : "flowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Password set; sign in with it",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataVoid"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Wrong code (INVALID_OTP), expired, used or replaced code (OTP_EXPIRED), or a password outside the rules (VALIDATION_FAILED)"
+          },
+          "429" : {
+            "description" : "Too many wrong codes (TOO_MANY_ATTEMPTS)"
           }
         }
       }
@@ -3708,16 +3861,21 @@
   },
   "components" : {
     "schemas" : {
-      "UsernameRequest" : {
+      "ChangePasswordRequest" : {
         "type" : "object",
         "properties" : {
-          "username" : {
+          "currentPassword" : {
             "type" : "string",
-            "minLength" : 1,
-            "pattern" : "[A-Za-z0-9._]{3,30}"
+            "maxLength" : 72,
+            "minLength" : 0
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
           }
         },
-        "required" : [ "username" ]
+        "required" : [ "currentPassword", "newPassword" ]
       },
       "ApiResponseDataVoid" : {
         "type" : "object",
@@ -3735,6 +3893,17 @@
           },
           "data" : { }
         }
+      },
+      "UsernameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[A-Za-z0-9._]{3,30}"
+          }
+        },
+        "required" : [ "username" ]
       },
       "LegalDocumentRef" : {
         "type" : "object",
@@ -4502,6 +4671,22 @@
             "uniqueItems" : true
           }
         }
+      },
+      "PasswordResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "otp" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{6}"
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          }
+        },
+        "required" : [ "newPassword", "otp" ]
       },
       "OAuthExchangeRequest" : {
         "type" : "object",

@@ -178,6 +178,11 @@ public class SessionService {
         sessions.revokeAll(userId, Instant.now());
     }
 
+    @Transactional
+    public void revokeOthers(Long userId, UUID currentSessionId) {
+        sessions.revokeOthers(userId, currentSessionId, Instant.now());
+    }
+
     /**
      * Issues a one-time 24-hour token for the "PIN changed" alert email (T-139) so the account owner can sign out
      * every device from any browser without signing in first. Only the token's SHA-256 is stored.

@@ -1,5 +1,7 @@
 package com.example.paygenix.service;
 
+import org.springframework.http.HttpStatus;
+import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.entity.User;
 import com.example.paygenix.exceptions.NotFoundException;
 import com.example.paygenix.exceptions.PinRejectedException;
@@ -27,6 +29,8 @@ public class PinValidationService {
 
     static final int MAX_ATTEMPTS = 5;
     static final Duration LOCK = Duration.ofMinutes(15);
+    static final Duration RECOVERY_HOLD = Duration.ofHours(24);
+    private static final String HOLD_PREFIX = "pin:recovery-hold:";
     private static final String KEY_PREFIX = "pin:failures:";
     // one step, so a lost EXPIRE cannot leave a counter at the limit with no TTL (PIN locked forever);
     // EXPIRE on every failure keeps the window sliding: 5 failures with less than 15 minutes between them
@@ -71,5 +75,22 @@ public class PinValidationService {
     /** Clears the wrong-PIN counter after identity is re-established in the forgot-PIN flow (T-139). */
     public void clearLock(Long userId) {
         redis.delete(KEY_PREFIX + userId);
+    }
+
+    /**
+     * Closes forgot-PIN recovery for a day after a password reset (T-155). Recovery asks for an emailed code and the
+     * password; right after a reset the mailbox alone would give both. The owner is mailed about the reset meanwhile.
+     */
+    void holdRecovery(Long userId) {
+        redis.opsForValue().set(HOLD_PREFIX + userId, "1", RECOVERY_HOLD);
+    }
+
+    void requireRecoveryAllowed(Long userId) {
+        Long ttl = redis.getExpire(HOLD_PREFIX + userId); // -2: no hold
+        if (ttl == null || ttl > 0) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "PIN_RECOVERY_ON_HOLD",
+                    "The PIN cannot be recovered for a day after a password reset",
+                    ttl == null ? RECOVERY_HOLD : Duration.ofSeconds(ttl));
+        }
     }
 }

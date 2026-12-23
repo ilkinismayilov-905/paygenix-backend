@@ -12,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,19 +31,9 @@ public class OnboardingService {
 
     private static final Duration OTP_TTL = Duration.ofSeconds(300);           // 5 dəq
     private static final Duration FLOW_TTL = Duration.ofSeconds(1800);         // 30 dəq
-    private static final Duration SEND_COOLDOWN = Duration.ofSeconds(60);      // 60s
     private static final int MAX_VERIFY_ATTEMPTS = 5;
 
-    private static final String KEY_SEND_LOCK_PREFIX = "onb:otp:send:";
     private static final String KEY_ATTEMPTS_PREFIX = "onb:otp:attempts:";
-
-    // T-154: sign-up mails go to any address a stranger types, so they are capped per receiver and per sender.
-    // shortcut: someone else can use up an address's five codes and delay its sign-up by a day (accepted, like the login lock)
-    static final int MAX_MAILS_PER_EMAIL = 5;
-    static final Duration MAILS_PER_EMAIL_WINDOW = Duration.ofDays(1);
-    static final Duration MAILS_PER_IP_WINDOW = Duration.ofHours(1);
-    private static final String KEY_MAILS_EMAIL_PREFIX = "onb:mails:email:";
-    private static final String KEY_MAILS_IP_PREFIX = "onb:mails:ip:";
 
     // T-092: usernames are public, these caps only slow down bulk probing
     static final Duration USERNAME_CHECK_WINDOW = Duration.ofMinutes(15);
@@ -54,25 +43,18 @@ public class OnboardingService {
     @Value("${paygenix.onboarding.username-checks-per-ip:30}")
     private int maxUsernameChecksPerIp;
 
-    @Value("${paygenix.onboarding.mails-per-ip:20}")
-    private int maxMailsPerIp;
-
     private final OnboardingFlowRepository flowRepo;
     private final UserRepository userRepo;
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
     private final EmailService emailService;
     private final RedisTemplate<String, Object> redisTemplate;
-    private final StringRedisTemplate stringRedis;
+    private final RateLimiter rateLimiter;
     private final LegalAcceptanceService legalAcceptanceService;
 
     // Not @Transactional: the mail is sent here, and no database connection may wait for the mail server (T-154).
-    // clientIp is the real client behind a trusted proxy (T-076)
     public String submitEmail(String email, String clientIp) {
-        // the address first: once blocked, it no longer uses up any email's daily codes
-        limitMails(KEY_MAILS_IP_PREFIX + LoginAttemptService.clientKey(clientIp), maxMailsPerIp, MAILS_PER_IP_WINDOW);
-        enforceSendCooldown(email);
-        limitMails(KEY_MAILS_EMAIL_PREFIX + normalizeEmail(email), MAX_MAILS_PER_EMAIL, MAILS_PER_EMAIL_WINDOW);
+        rateLimiter.countCodeMail("sign-up", email, clientIp, "SIGN_UP_MAIL_LIMIT");
 
         // SEC-23: a registered email gets the same answer and also one mail, but not the code, so the flow cannot finish
         boolean registered = userRepo.existsByEmail(email);
@@ -145,17 +127,7 @@ public class OnboardingService {
     }
 
     private void limitUsernameChecks(String key, int max) {
-        limit(key, max, USERNAME_CHECK_WINDOW, "USERNAME_CHECK_LIMIT", "Too many username checks, try again later");
-    }
-
-    private void limit(String key, int max, Duration window, String code, String message) {
-        Long n = stringRedis.execute(LoginAttemptService.COUNT_ATTEMPT, List.of(key),
-                String.valueOf(window.toSeconds()));
-        if (n == null || n > max) {
-            Long ttl = stringRedis.getExpire(key);
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, code, message,
-                    ttl != null && ttl > 0 ? Duration.ofSeconds(ttl) : window);
-        }
+        rateLimiter.count(key, max, USERNAME_CHECK_WINDOW, "USERNAME_CHECK_LIMIT", "Too many username checks, try again later");
     }
 
     @Transactional
@@ -204,21 +176,6 @@ public class OnboardingService {
 
     // ------------------- REDIS RATE LIMIT / ATTEMPT LIMIT -------------------
 
-    // counted the same for registered and new emails, so the limit does not tell them apart (SEC-23)
-    private void limitMails(String key, int max, Duration window) {
-        limit(key, max, window, "SIGN_UP_MAIL_LIMIT", "Too many codes requested, try again later");
-    }
-
-    private void enforceSendCooldown(String email) {
-        String key = KEY_SEND_LOCK_PREFIX + normalizeEmail(email);
-        ValueOperations<String, Object> ops = redisTemplate.opsForValue();
-
-        Boolean ok = ops.setIfAbsent(key, "1", SEND_COOLDOWN);
-        if (ok == null || !ok) {
-            throw ApiException.otpSendTooFrequent(SEND_COOLDOWN);
-        }
-    }
-
     private void initAttempts(String flowId) {
         String key = KEY_ATTEMPTS_PREFIX + flowId;
         redisTemplate.opsForValue().set(key, 0, OTP_TTL);
@@ -248,9 +205,5 @@ public class OnboardingService {
 
     private void clearAttempts(String flowId) {
         redisTemplate.delete(KEY_ATTEMPTS_PREFIX + flowId);
-    }
-
-    private String normalizeEmail(String email) {
-        return email == null ? "" : User.normalizeEmail(email);
     }
 }

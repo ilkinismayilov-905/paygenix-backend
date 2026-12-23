@@ -1,5 +1,9 @@
 package com.example.paygenix.controller;
 
+import org.springframework.web.bind.annotation.PathVariable;
+import com.example.paygenix.service.PasswordService;
+import com.example.paygenix.dto.request.PasswordResetRequest;
+import com.example.paygenix.dto.request.EmailRequest;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.request.LoginRequest;
 import com.example.paygenix.dto.request.OAuthExchangeRequest;
@@ -46,6 +50,7 @@ public class AuthController {
     private final ClientRegistrationRepository clientRegistrationRepository;
     private final RefreshCookie refreshCookie;
     private final LegalAcceptanceService legalAcceptanceService;
+    private final PasswordService passwordService;
 
     @Operation(summary = "Sistem salamlaması", description = "Servisin aktiv olub-olmadığını yoxlamaq üçün sadə endpoint.")
     @GetMapping("/")
@@ -132,6 +137,36 @@ public class AuthController {
         refreshCookie.checkOrigin(origin);
         if (cookieToken != null && !cookieToken.isBlank()) sessionService.logout(cookieToken);
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie.clear()).body(ApiResponseData.success(null));
+    }
+
+    @Operation(summary = "Forgot password: send a code", description = "Returns a flow ID for the next step. The answer is the same "
+            + "whether or not the email has an account; a Google account is mailed a reminder to sign in with Google instead of a code.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Accepted; a code is mailed if the email has a password account"),
+            @ApiResponse(responseCode = "400", description = "Invalid email format (VALIDATION_FAILED)", content = @Content),
+            @ApiResponse(responseCode = "429", description = "Asked for this email in the last minute (OTP_SEND_TOO_FREQUENT), more than 5 a day "
+                    + "for one email or 20 an hour from one address (PASSWORD_RESET_LIMIT); see Retry-After", content = @Content)
+    })
+    @PostMapping("/password-reset")
+    public ResponseEntity<ApiResponseData<String>> startPasswordReset(@Valid @RequestBody EmailRequest request,
+                                                                      HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(ApiResponseData.success(
+                passwordService.startReset(request.email(), httpRequest.getRemoteAddr())));
+    }
+
+    @Operation(summary = "Forgot password: set a new one", description = "Checks the emailed code (10 minutes, 5 tries) and sets the password. "
+            + "Signs out every device and closes forgot-PIN recovery for 24 hours.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Password set; sign in with it"),
+            @ApiResponse(responseCode = "400", description = "Wrong code (INVALID_OTP), expired, used or replaced code (OTP_EXPIRED), "
+                    + "or a password outside the rules (VALIDATION_FAILED)", content = @Content),
+            @ApiResponse(responseCode = "429", description = "Too many wrong codes (TOO_MANY_ATTEMPTS)", content = @Content)
+    })
+    @PostMapping("/password-reset/{flowId}")
+    public ResponseEntity<ApiResponseData<Void>> resetPassword(@PathVariable String flowId,
+                                                               @Valid @RequestBody PasswordResetRequest request) {
+        passwordService.reset(flowId, request.otp(), request.newPassword());
+        return ResponseEntity.ok(ApiResponseData.success(null));
     }
 
     @Operation(summary = "Google sign-in: exchange code", description = "After Google sign-in the browser lands on "

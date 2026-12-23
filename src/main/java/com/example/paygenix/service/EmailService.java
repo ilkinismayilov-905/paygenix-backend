@@ -66,6 +66,25 @@ public class EmailService {
                         + "You can now sign in with this email address. If you did not request this, contact Paygenix support right away.");
     }
 
+    public void sendPasswordResetCode(String to, String otp) {
+        send(to, "Paygenix – reset your password",
+                "Your password reset code is: " + otp + "\nIt works for 10 minutes. "
+                        + "If you did not ask for it, ignore this message and do not share the code with anyone.");
+    }
+
+    // Sent instead of a code: Google accounts have no Paygenix password.
+    public void sendPasswordResetUseGoogle(String to) {
+        send(to, "Paygenix – sign in with Google",
+                "Someone asked to reset the password of your Paygenix account. The account has no password: "
+                        + "you sign in with Google. If it was not you, you can ignore this message.");
+    }
+
+    public void sendPasswordChanged(String to) {
+        send(to, "Paygenix – your password was changed",
+                "The password of your Paygenix account was changed and other devices were signed out.\n"
+                        + "If this was not you, secure your email account first, then choose \"Forgot password?\" on the sign-in screen.");
+    }
+
     private void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         if (from != null) {

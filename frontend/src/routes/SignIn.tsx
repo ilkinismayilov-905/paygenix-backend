@@ -29,7 +29,7 @@ function errorMessage(code: string | undefined, res: Response): string {
 }
 
 export default function SignIn() {
-  const state = useLocation().state as { from?: string; expired?: boolean; created?: boolean } | null
+  const state = useLocation().state as { from?: string; expired?: boolean; created?: boolean; passwordChanged?: boolean } | null
   const [error, setError] = useState<string | null>(null)
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema) })
 
@@ -53,6 +53,7 @@ export default function SignIn() {
         <Logo size={40} />
         <h1>{t('signIn.title')}</h1>
         {error ? <Alert tone="danger" title={error} />
+          : state?.passwordChanged ? <Alert tone="success" title={t('password.resetDone')} />
           : state?.created ? <Alert tone="success" title={t('signUp.created')} />
           : state?.expired && <Alert title={t('signIn.expired')} />}
         <form className="auth-form" onSubmit={onSubmit} noValidate>
@@ -62,6 +63,7 @@ export default function SignIn() {
             error={errors.password?.message} {...register('password')} />
           <Button type="submit" block loading={isSubmitting}>{t('signIn.submit')}</Button>
         </form>
+        <p><Link to="/reset-password">{t('password.forgot')}</Link></p>
         <p className="auth-or"><span>{t('signIn.or')}</span></p>
         {/* A full-page navigation: Spring runs the Google redirect and returns to /oauth2/callback. */}
         <a className="btn btn-secondary btn-block" href="/oauth2/authorization/google">{t('signIn.google')}</a>

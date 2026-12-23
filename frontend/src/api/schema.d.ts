@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/user/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the login password
+         * @description Needs the current password (counted with the login attempts). Signs out every other device and mails the owner.
+         */
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding/{flowId}/username": {
         parameters: {
             query?: never;
@@ -542,6 +562,46 @@ export interface paths {
          * @description Reads the refresh token from the pg_refresh cookie and rotates it: the old one stops working. Presenting an already rotated refresh token revokes the whole session. The request must carry an allowed Origin header.
          */
         post: operations["refreshToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot password: send a code
+         * @description Returns a flow ID for the next step. The answer is the same whether or not the email has an account; a Google account is mailed a reminder to sign in with Google instead of a code.
+         */
+        post: operations["startPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/{flowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot password: set a new one
+         * @description Checks the emailed code (10 minutes, 5 tries) and sets the password. Signs out every device and closes forgot-PIN recovery for 24 hours.
+         */
+        post: operations["resetPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1281,8 +1341,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        UsernameRequest: {
-            username: string;
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
         };
         ApiResponseDataVoid: {
             /** Format: date-time */
@@ -1291,6 +1352,9 @@ export interface components {
             status?: number;
             message?: string;
             data?: unknown;
+        };
+        UsernameRequest: {
+            username: string;
         };
         LegalDocumentRef: {
             type: string;
@@ -1587,6 +1651,10 @@ export interface components {
             fullName?: string;
             active?: boolean;
             roles?: string[];
+        };
+        PasswordResetRequest: {
+            otp: string;
+            newPassword: string;
         };
         OAuthExchangeRequest: {
             code: string;
@@ -2013,6 +2081,66 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+            /** @description Same as the current one (PASSWORD_UNCHANGED) or outside the rules (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+            /** @description Wrong current password (INVALID_PASSWORD) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+            /** @description Google account without a password (PASSWORD_NOT_SET) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+            /** @description Too many attempts (LOGIN_LOCKED or LOGIN_RATE_LIMITED), with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+        };
+    };
     setUsername: {
         parameters: {
             query?: never;
@@ -2214,7 +2342,7 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataChangePinStartResponse"];
                 };
             };
-            /** @description No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin */
+            /** @description No PIN set yet (PIN_NOT_SET); use POST /api/v1/user/pin. Or the password was reset in the last 24 hours (PIN_RECOVERY_ON_HOLD), with Retry-After */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3262,7 +3390,7 @@ export interface operations {
                     "*/*": components["schemas"]["SuccessResponseVoid"];
                 };
             };
-            /** @description Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH) */
+            /** @description Wrong password (INVALID_PASSWORD) or invalid/expired Google proof (INVALID_REAUTH), or the password was reset in the last 24 hours (PIN_RECOVERY_ON_HOLD), with Retry-After */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3624,6 +3752,84 @@ export interface operations {
             };
             /** @description Missing, invalid, expired or revoked (INVALID_REFRESH_TOKEN), reused (REFRESH_TOKEN_REUSED), or from an origin that is not allowed (REFRESH_ORIGIN_REJECTED) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; a code is mailed if the email has a password account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataString"];
+                };
+            };
+            /** @description Invalid email format (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Asked for this email in the last minute (OTP_SEND_TOO_FREQUENT), more than 5 a day for one email or 20 an hour from one address (PASSWORD_RESET_LIMIT); see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Password set; sign in with it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataVoid"];
+                };
+            };
+            /** @description Wrong code (INVALID_OTP), expired, used or replaced code (OTP_EXPIRED), or a password outside the rules (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many wrong codes (TOO_MANY_ATTEMPTS) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
