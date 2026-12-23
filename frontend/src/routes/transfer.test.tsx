@@ -57,7 +57,7 @@ test('a resend after a network error reuses the key; a changed body gets a new o
   transfer = () => { if (calls++ === 0) throw new TypeError('offline'); return json(409, { code: 'INSUFFICIENT_BALANCE' }) }
   await fill()
   send()
-  expect(await screen.findByText(/did not go through/)).toBeInTheDocument()
+  expect(await screen.findByText(/could not tell whether the transfer went through/)).toBeInTheDocument()
   send()
   expect(await screen.findByText(/Not enough money/)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '010.5' } }) // same money, other spelling
@@ -115,7 +115,7 @@ test.each([
   ['SAME_CARD', 400, /different card/],
   ['CURRENCY_MISMATCH', 400, /same currency/],
   ['RESOURCE_BUSY', 409, /card is busy/],
-  ['SOMETHING_NEW', 500, /could not be sent/],
+  ['SOMETHING_NEW', 409, /could not be sent/],
 ])('%s shows its message', async (code, status, text) => {
   transfer = () => json(status, { code })
   await fill()
@@ -149,4 +149,11 @@ test('403 LEGAL_ACCEPTANCE_REQUIRED re-checks /auth/me, shows the accept screen,
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
   expect(await screen.findByRole('heading', { name: 'Send money' })).toBeInTheDocument()
+})
+
+test('a server error does not claim that the transfer failed', async () => {
+  transfer = () => json(500, {})
+  await fill()
+  send()
+  expect(await screen.findByText(/could not tell whether the transfer went through/)).toBeInTheDocument()
 })

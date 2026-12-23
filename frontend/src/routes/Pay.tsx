@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { api, retryAfterMinutes } from '../api/client'
 import { t } from '../i18n'
-import { Button, formatMoney, PinInput, TextField, type Currency } from '../ui'
+import { Button, Dialog, formatMoney, PinInput, TextField, type Currency } from '../ui'
 import { amountSchema, cardLabel, pickCard, problemCode, pinSchema, useOwnCards, useRecheckLegal, type MoneyAlert } from './money'
 import { useFees } from './fees'
 import { CardsGate, MoneyDone, MoneyError } from './MoneyViews'
@@ -28,6 +28,9 @@ export default function Pay() {
   const [pin, setPin] = useState('')
   const [pinError, setPinError] = useState<string | undefined>()
   const [confirming, setConfirming] = useState(false)
+  // a confirm without a clear answer (T-162): the payment may still complete, so leaving it takes a separate yes
+  const [unknown, setUnknown] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [done, setDone] = useState<{ amount: string; currency: Currency; phone: string } | null>(null)
   // Initiate: one key per (phone, card, amount), the server's own fingerprint, so a resend cannot open a second flow.
   // Confirm: one key per flow (the server fingerprints the flow id only), so a resend cannot pay twice.
@@ -52,7 +55,7 @@ export default function Pay() {
         { body, params: { header: { 'Idempotency-Key': key } } })
       if (response.ok && typeof data?.data === 'string' && data.data) {
         attempt.current = null
-        setPin(''); setPinError(undefined)
+        setPin(''); setPinError(undefined); setUnknown(false)
         setFlow({ id: data.data, key: crypto.randomUUID(),
           details: { ...form, currency: card.currency as Currency, last4: card.maskedNumber?.slice(-4) ?? '' } })
         return
@@ -83,6 +86,7 @@ export default function Pay() {
         return
       }
       const code = problemCode(problem)
+      if (response.status >= 500) setUnknown(true)
       switch (code) {
         case 'INVALID_PIN': setPin(''); setPinError(t('money.pinWrong')); return
         case 'PIN_LOCKED': setError({ message: t('money.pinLocked', { minutes: retryAfterMinutes(response) ?? 15 }), code }); return
@@ -98,17 +102,18 @@ export default function Pay() {
         case 'PAYMENT_NEEDS_REVIEW': setFlow(null); setError({ message: t('pay.review'), code }); reload(); return
         // the amount is held now (T-144): show the card's lower balance; same flow and key, so Pay retries safely
         case 'PROVIDER_TIMEOUT': setError({ message: t('pay.operatorTimeout'), code }); reload(); return
-        default: setError({ message: t('pay.rejected'), code })
+        default: setError({ message: t(response.status >= 500 ? 'pay.unknown' : 'pay.rejected'), code })
       }
     } catch {
-      setError({ message: t('pay.failed') }) // same flow, same key: pressing Pay again is a safe retry
+      setUnknown(true)
+      setError({ message: t('pay.unknown') }) // same flow, same key: pressing Pay again is a safe retry
     } finally {
       setConfirming(false)
     }
   }
 
   const again = () => {
-    setDone(null); setFlow(null)
+    setDone(null); setFlow(null); setLeaving(false); setError(null)
     reset({ fromCardId: from ? String(from.id) : '', phoneNumber: '', amount: '' })
     reload() // balances changed
   }
@@ -133,8 +138,17 @@ export default function Pay() {
           <PinInput label={t('money.pin')} value={pin} onChange={setPin} error={pinError} autoFocus />
           <Button type="submit" block loading={confirming}>{t('pay.submit')}</Button>
           {/* the old flow expires on the server after 15 minutes (T-132); editing starts a new one */}
-          <Button variant="ghost" block disabled={confirming} onClick={() => { setFlow(null); setError(null) }}>{t('pay.edit')}</Button>
+          {unknown
+            ? <Button variant="ghost" block disabled={confirming} onClick={() => setLeaving(true)}>{t('pay.another')}</Button>
+            : <Button variant="ghost" block disabled={confirming} onClick={() => { setFlow(null); setError(null) }}>{t('pay.edit')}</Button>}
         </form>
+        <Dialog open={leaving} onClose={() => setLeaving(false)} title={t('pay.leaveTitle')}
+          actions={<>
+            <Button variant="secondary" onClick={() => setLeaving(false)}>{t('pay.stay')}</Button>
+            <Button variant="danger" onClick={again}>{t('pay.leave')}</Button>
+          </>}>
+          <p>{t('pay.leaveBody', { amount: formatMoney(d.amount, d.currency), phone: d.phoneNumber })}</p>
+        </Dialog>
       </main>
     )
   }
