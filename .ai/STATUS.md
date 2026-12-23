@@ -1,6 +1,6 @@
 # Paygenix status
 
-Last updated: 2026-11-28 (deploy preparation PR). Roadmap and decisions: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
+Last updated: 2026-12-23 (reconciled with git and GitHub). Roadmap and decisions: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
 Screens and their APIs: [`docs/frontend/screens.md`](../docs/frontend/screens.md).
 
 > The earlier `.ai/MASTER_PROMPT.md`, `.ai/STATUS.md` and Ruflo memory were never committed and were lost with their
@@ -23,7 +23,7 @@ Screens and their APIs: [`docs/frontend/screens.md`](../docs/frontend/screens.md
 
 Task ids found in the history and code: T-016, T-038, T-060, T-061, T-064, T-070, T-071, T-073, T-076, T-077, T-080,
 T-082, T-083, T-085, T-092–T-098, T-100–T-102, T-106, T-109–T-118, T-121, T-122, T-126, T-129, T-130, T-132, T-135,
-T-136, T-138, T-140. The latest ones:
+T-136, T-138, T-140, and everything in the table. The latest ones:
 
 | Task | What |
 |---|---|
@@ -40,8 +40,21 @@ T-136, T-138, T-140. The latest ones:
 | T-145 | Card issue: one open Idempotency-Key per currency, so a USD try between a lost AZN answer and its retry cannot issue a second AZN card |
 | T-146 | Deploy preparation: Caddy TLS edge (profile `tls`, `ops/caddy/Caddyfile`), nginx takes client IP/scheme only from it (real_ip), SeaweedFS S3 storage + bucket init in compose (profiles `local`/`e2e`/`storage`) replacing the unpullable MinIO image, KYC upload E2E test with storage in CI, runbook `docs/DEPLOY.md` |
 | T-147 | Deploy without a domain: Caddy serves the server IP with its own CA (`ACME_EMAIL=internal`, `default_sni`), storage links on `<IP>:8443`; `MINIO_PUBLIC_URL` so the API reaches storage on the compose network while links are signed for the browser's address (a second, presign-only client) |
+| T-139 | Changing the PIN needs the current PIN; a forgotten PIN needs an emailed code plus the password or Google re-auth; every PIN change emails a one-time "sign out everywhere" link; V21 |
+| T-120 | Loading buttons keep focus (`aria-disabled`, not `disabled`) |
+| T-124 | A 403 `LEGAL_ACCEPTANCE_REQUIRED` in transfer or payment re-reads `/me` and opens the acceptance screen |
+| T-137 | The "Set PIN" link in money errors depends on the error `code`, not the message |
+| T-125 | Unknown or null legal document types answer 400 |
+| T-133 | The profile is looked up by user id, not email |
+| T-127 | Activity index (`account_id, created_at DESC, id DESC`, V22); page number capped at 1000 |
+| T-131 | ADR 0001 amended; unused react-query removed |
+| T-128 | Transfer rows in the activity list show the other card's last 4 digits (`counterpartyLast4`) |
+| T-108 | Admins can change a KYC-verified user's email (append-only `admin_audit_logs`, V23; signs out everywhere, notifies both addresses) |
+| T-150 | Postgres and Redis published on loopback only; Caddy's ports configurable for a server where 80/443 are taken |
+| T-151 | `MAIL_FROM` sender address (Resend SMTP) |
+| T-152 | vite 8.3.7 and parse5 8.1.1: the weekly dependency scan failed on GHSA-p4f5-76q4-ffq7 (2026-12-21) |
 
-New tasks are numbered from T-141 on (the highest id found was T-140).
+New tasks are numbered from T-153 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 
@@ -57,17 +70,17 @@ Done in PR #111 without a task id (number them if the old list had them):
   shown; `User` updates write only changed columns (`@DynamicUpdate`); uploads checked by magic bytes; idempotency keys
   purged after 24 h; presigning needs no storage round trip (`MINIO_REGION`); released migrations are checksum-guarded.
 
-## Unknown
-
-- **T-139:** the session that closed T-138/T-140 planned it, but its text was in the lost `STATUS.md`. If the owner
-  remembers it, record it here.
-
 ## Next (open)
 
-1. **Deploy (M11)** — **blocked: needs a server (SSH access), two DNS names (`APP_DOMAIN`, `MEDIA_DOMAIN`), Stripe
-   test keys and the Google OAuth client from the owner.** Everything else is ready (T-146): follow `docs/DEPLOY.md`,
+1. **T-149: redo the audit** of the current `main`. Not started; its scope is not recorded here, so confirm it with the
+   owner first.
+2. **T-148: history cleanup** — **blocked: needs the owner's separate, explicit approval.** Never start it as part of
+   another task.
+3. **Deploy (M11)** — **blocked: needs a server (SSH access), Stripe test keys and the Google OAuth client from the
+   owner**, plus two DNS names (`APP_DOMAIN`, `MEDIA_DOMAIN`) for Google sign-in and Stripe webhooks; without them it
+   can run on the server IP (T-147). Everything else is ready (T-146): follow `docs/DEPLOY.md`,
    then rebuild `.github/workflows/deploy.yaml` (non-root user, the compose profiles, CI as a gate).
-2. **Real phone operator adapter** — **blocked: needs an operator (or aggregator) contract, API docs and test
+4. **Real phone operator adapter** — **blocked: needs an operator (or aggregator) contract, API docs and test
    credentials.** The flow is ready for it (T-144): implement `PhoneTopUpProvider.topUp` / `status` with the reference as
    the operator's idempotency key and an HTTP timeout well under 2 minutes.
 
