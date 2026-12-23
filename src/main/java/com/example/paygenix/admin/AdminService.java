@@ -10,6 +10,7 @@ import com.example.paygenix.exceptions.NotFoundException;
 import com.example.paygenix.repository.EditProfileRepository;
 import com.example.paygenix.repository.ProblemReportRepository;
 import com.example.paygenix.repository.UserRepository;
+import com.example.paygenix.service.AfterCommitMail;
 import com.example.paygenix.service.EmailService;
 import com.example.paygenix.service.SessionService;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,7 @@ public class AdminService {
     private final AdminAuditLogRepository auditLogs;
     private final SessionService sessionService;
     private final EmailService emailService;
+    private final AfterCommitMail afterCommitMail;
     private final StringRedisTemplate redis;
 
     @Transactional(readOnly = true)
@@ -134,18 +136,12 @@ public class AdminService {
                 } catch (RuntimeException e) {
                     log.warn("Could not clear pending email-change key for user {}: {}", userId, e.getClass().getSimpleName());
                 }
-                try {
-                    emailService.sendEmailChanged(oldEmail);
-                } catch (RuntimeException e) {
-                    log.warn("Could not notify old address of user {} after admin email change: {}", userId, e.getClass().getSimpleName());
-                }
-                try {
-                    emailService.sendAdminEmailAssigned(normalized);
-                } catch (RuntimeException e) {
-                    log.warn("Could not notify new address of user {} after admin email change: {}", userId, e.getClass().getSimpleName());
-                }
             }
         });
+        afterCommitMail.send("the admin email-change notice to user " + userId + "'s old address",
+                () -> emailService.sendEmailChanged(oldEmail));
+        afterCommitMail.send("the admin email-change notice to user " + userId + "'s new address",
+                () -> emailService.sendAdminEmailAssigned(normalized));
         return item(user);
     }
 

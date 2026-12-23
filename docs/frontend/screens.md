@@ -10,7 +10,7 @@ All `/api/v1/**` calls except the public ones need `Authorization: Bearer <acces
 | Sign in | `/sign-in` | `POST /api/v1/auth/login` (403 ACCOUNT_LOCKED, 429 LOGIN_LOCKED + Retry-After), "Continue with Google" → backend `/oauth2/authorization/google` |
 | Google callback | `/oauth2/callback` | `?code=` → `POST /api/v1/auth/oauth/exchange`; `?error=email_not_verified \| account_exists \| account_locked \| oauth_failed` → message |
 | Sign out everywhere (email alert link) | `/security/sign-out?token=` | `POST /api/v1/auth/sessions/revoke-by-token` {token} (400 INVALID_SIGN_OUT_TOKEN); revokes every device session without signing in |
-| Sign up (one route, 5 steps; a reload starts over): email | `/sign-up` | `POST /api/v1/onboarding/email` → `flowId` |
+| Sign up (one route, 5 steps; a reload starts over): email | `/sign-up` | `POST /api/v1/onboarding/email` → `flowId` (429 OTP_SEND_TOO_FREQUENT, 60 s, or SIGN_UP_MAIL_LIMIT + Retry-After: 5 codes a day per email, 20 an hour per address) |
 | Sign up: code | `/sign-up` step 2 | `POST /api/v1/onboarding/{flowId}/otp` → onboarding token for the next steps (400 INVALID_OTP / OTP_EXPIRED, 410 FLOW_EXPIRED, 429 TOO_MANY_ATTEMPTS) |
 | Sign up: name, username, password + PIN | `/sign-up` steps 3–5 | `PUT /api/v1/onboarding/{flowId}/full-name`, `/username` (409 USERNAME_TAKEN, 429 USERNAME_CHECK_LIMIT + Retry-After), `/pin` {pin: 6 digits, password: 8–72, acceptedLegalDocuments: the Terms/Privacy versions shown} completes sign-up (409 LEGAL_VERSION_OUTDATED: reload the texts, retry); the screen then signs in with the same email + password. Terms/Privacy open in a dialog (`GET /api/v1/legal/terms`, `/privacy`) |
 

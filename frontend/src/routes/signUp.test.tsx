@@ -198,6 +198,15 @@ test('the username check limit shows the Retry-After minutes', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 7 min.')
 })
 
+test('the sign-up mail limit shows the Retry-After hours', async () => {
+  fetchMock.mockImplementation(async () => json(429, { code: 'SIGN_UP_MAIL_LIMIT' }, { 'Retry-After': '5400' }))
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sign-up'] })} />)
+  await screen.findByLabelText('Email')
+  type('Email', 'nigar@example.com')
+  next()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 2 h.')
+})
+
 test('the legal texts open from the first step', async () => {
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sign-up'] })} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Terms' }))

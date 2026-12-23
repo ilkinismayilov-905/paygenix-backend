@@ -26,7 +26,6 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@Transactional
 @RequiredArgsConstructor
 @Slf4j
 public class OnboardingService {
@@ -39,6 +38,14 @@ public class OnboardingService {
     private static final String KEY_SEND_LOCK_PREFIX = "onb:otp:send:";
     private static final String KEY_ATTEMPTS_PREFIX = "onb:otp:attempts:";
 
+    // T-154: sign-up mails go to any address a stranger types, so they are capped per receiver and per sender.
+    // shortcut: someone else can use up an address's five codes and delay its sign-up by a day (accepted, like the login lock)
+    static final int MAX_MAILS_PER_EMAIL = 5;
+    static final Duration MAILS_PER_EMAIL_WINDOW = Duration.ofDays(1);
+    static final Duration MAILS_PER_IP_WINDOW = Duration.ofHours(1);
+    private static final String KEY_MAILS_EMAIL_PREFIX = "onb:mails:email:";
+    private static final String KEY_MAILS_IP_PREFIX = "onb:mails:ip:";
+
     // T-092: usernames are public, these caps only slow down bulk probing
     static final Duration USERNAME_CHECK_WINDOW = Duration.ofMinutes(15);
     static final int MAX_USERNAME_CHECKS_PER_FLOW = 10;
@@ -46,6 +53,9 @@ public class OnboardingService {
     // per client address, 30 by default; configurable so a test stack signing many users up from one address works
     @Value("${paygenix.onboarding.username-checks-per-ip:30}")
     private int maxUsernameChecksPerIp;
+
+    @Value("${paygenix.onboarding.mails-per-ip:20}")
+    private int maxMailsPerIp;
 
     private final OnboardingFlowRepository flowRepo;
     private final UserRepository userRepo;
@@ -56,9 +66,13 @@ public class OnboardingService {
     private final StringRedisTemplate stringRedis;
     private final LegalAcceptanceService legalAcceptanceService;
 
-    @Transactional
-    public String submitEmail(String email) {
+    // Not @Transactional: the mail is sent here, and no database connection may wait for the mail server (T-154).
+    // clientIp is the real client behind a trusted proxy (T-076)
+    public String submitEmail(String email, String clientIp) {
+        // the address first: once blocked, it no longer uses up any email's daily codes
+        limitMails(KEY_MAILS_IP_PREFIX + LoginAttemptService.clientKey(clientIp), maxMailsPerIp, MAILS_PER_IP_WINDOW);
         enforceSendCooldown(email);
+        limitMails(KEY_MAILS_EMAIL_PREFIX + normalizeEmail(email), MAX_MAILS_PER_EMAIL, MAILS_PER_EMAIL_WINDOW);
 
         // SEC-23: a registered email gets the same answer and also one mail, but not the code, so the flow cannot finish
         boolean registered = userRepo.existsByEmail(email);
@@ -131,12 +145,16 @@ public class OnboardingService {
     }
 
     private void limitUsernameChecks(String key, int max) {
+        limit(key, max, USERNAME_CHECK_WINDOW, "USERNAME_CHECK_LIMIT", "Too many username checks, try again later");
+    }
+
+    private void limit(String key, int max, Duration window, String code, String message) {
         Long n = stringRedis.execute(LoginAttemptService.COUNT_ATTEMPT, List.of(key),
-                String.valueOf(USERNAME_CHECK_WINDOW.toSeconds()));
+                String.valueOf(window.toSeconds()));
         if (n == null || n > max) {
             Long ttl = stringRedis.getExpire(key);
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "USERNAME_CHECK_LIMIT", "Too many username checks, try again later",
-                    ttl != null && ttl > 0 ? Duration.ofSeconds(ttl) : USERNAME_CHECK_WINDOW);
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, code, message,
+                    ttl != null && ttl > 0 ? Duration.ofSeconds(ttl) : window);
         }
     }
 
@@ -185,6 +203,11 @@ public class OnboardingService {
     }
 
     // ------------------- REDIS RATE LIMIT / ATTEMPT LIMIT -------------------
+
+    // counted the same for registered and new emails, so the limit does not tell them apart (SEC-23)
+    private void limitMails(String key, int max, Duration window) {
+        limit(key, max, window, "SIGN_UP_MAIL_LIMIT", "Too many codes requested, try again later");
+    }
 
     private void enforceSendCooldown(String email) {
         String key = KEY_SEND_LOCK_PREFIX + normalizeEmail(email);

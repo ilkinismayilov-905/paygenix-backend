@@ -15,8 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
@@ -50,6 +48,7 @@ public class EmailChangeService {
     private final StringRedisTemplate redis;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
+    private final AfterCommitMail afterCommitMail;
     private final SessionService sessionService;
     private final PinValidationService pinValidationService; // shares the PIN lockout with payments
     private final TransactionTemplate transactionTemplate;
@@ -130,20 +129,8 @@ public class EmailChangeService {
         }
         sessionService.revokeAll(userId);
         log.info("Email changed for user {}", userId);
-        // after commit: no row locks or DB connection held during SMTP, and no notice for a change that rolled back
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    emailService.sendEmailChanged(oldEmail);
-                } catch (RuntimeException e) {
-                    // the change is confirmed by the new address; a mail outage must not undo it.
-                    // class name only: mail exception messages can carry the recipient address
-                    log.warn("Could not notify the old address of user {} about the email change: {}",
-                            userId, e.getClass().getSimpleName());
-                }
-            }
-        });
+        // the change is confirmed by the new address; a mail outage must not undo it
+        afterCommitMail.send("the email-change notice for user " + userId, () -> emailService.sendEmailChanged(oldEmail));
     }
 
     private static ApiException emailTaken() {

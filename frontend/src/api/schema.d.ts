@@ -3102,6 +3102,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseDataString"];
                 };
             };
+            /** @description A code was sent to this email in the last minute (OTP_SEND_TOO_FREQUENT), or more than 5 a day to one email or 20 an hour from one address (SIGN_UP_MAIL_LIMIT), with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataString"];
+                };
+            };
         };
     };
     accept: {

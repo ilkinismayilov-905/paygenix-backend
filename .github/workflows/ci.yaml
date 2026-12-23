@@ -111,6 +111,7 @@ jobs:
       # every request comes from 127.0.0.1, so the per-address limits would stop the suite's many sign-ups
       LOGIN_IP_MAX_ATTEMPTS: "100000"
       USERNAME_CHECK_IP_MAX_ATTEMPTS: "100000"
+      SIGN_UP_MAIL_IP_MAX: "100000"
       E2E_DATABASE_URL: postgres://paygenix:e2e-only-db-password@127.0.0.1:5455/paygenix
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

@@ -30,12 +30,14 @@ public class OnboardingController {
     @Operation(summary = "Submit email", description = "Starts the onboarding process by submitting an email and initiating a flow.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Email submitted, flow ID generated"),
-            @ApiResponse(responseCode = "400", description = "Invalid email format")
+            @ApiResponse(responseCode = "400", description = "Invalid email format"),
+            @ApiResponse(responseCode = "429", description = "A code was sent to this email in the last minute (OTP_SEND_TOO_FREQUENT), "
+                    + "or more than 5 a day to one email or 20 an hour from one address (SIGN_UP_MAIL_LIMIT), with Retry-After")
     })
     @PostMapping("/email")
-    public ResponseEntity<ApiResponseData<String>> submitEmail(@Valid @RequestBody EmailRequest request) {
+    public ResponseEntity<ApiResponseData<String>> submitEmail(@Valid @RequestBody EmailRequest request, HttpServletRequest httpRequest) {
         log.info("Starting onboarding");
-        String flowId = service.submitEmail(request.email());
+        String flowId = service.submitEmail(request.email(), httpRequest.getRemoteAddr());
         return ResponseEntity.ok(ApiResponseData.success(flowId));
     }
 

@@ -31,6 +31,7 @@ function failure(problem: unknown, res: Response | undefined): Failure {
   const minutes = res ? retryAfterMinutes(res) : null
   const messages: Record<string, string> = {
     OTP_SEND_TOO_FREQUENT: t('signUp.sendTooFrequent'),
+    SIGN_UP_MAIL_LIMIT: t('signUp.mailLimit', { hours: Math.max(1, Math.ceil((minutes ?? 60) / 60)) }),
     INVALID_OTP: t('signUp.codeWrong'),
     OTP_EXPIRED: t('signUp.codeExpired'),
     USERNAME_TAKEN: t('signUp.usernameTaken'),
