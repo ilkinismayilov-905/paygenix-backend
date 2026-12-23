@@ -142,13 +142,15 @@ export default function Pay() {
             ? <Button variant="ghost" block disabled={confirming} onClick={() => setLeaving(true)}>{t('pay.another')}</Button>
             : <Button variant="ghost" block disabled={confirming} onClick={() => { setFlow(null); setError(null) }}>{t('pay.edit')}</Button>}
         </form>
-        <Dialog open={leaving} onClose={() => setLeaving(false)} title={t('pay.leaveTitle')}
-          actions={<>
-            <Button variant="secondary" onClick={() => setLeaving(false)}>{t('pay.stay')}</Button>
-            <Button variant="danger" onClick={again}>{t('pay.leave')}</Button>
-          </>}>
-          <p>{t('pay.leaveBody', { amount: formatMoney(d.amount, d.currency), phone: d.phoneNumber })}</p>
-        </Dialog>
+        {unknown && (
+          <Dialog open={leaving} onClose={() => setLeaving(false)} title={t('pay.leaveTitle')}
+            actions={<>
+              <Button variant="secondary" onClick={() => setLeaving(false)}>{t('pay.stay')}</Button>
+              <Button variant="danger" onClick={again}>{t('pay.leave')}</Button>
+            </>}>
+            <p>{t('pay.leaveBody', { amount: formatMoney(d.amount, d.currency), phone: d.phoneNumber })}</p>
+          </Dialog>
+        )}
       </main>
     )
   }

@@ -53,6 +53,7 @@ test('initiate, review, confirm with PIN, result', async () => {
   expect(await screen.findByRole('heading', { name: 'Confirm payment' })).toBeInTheDocument()
   expect(screen.getByText('₼12.30')).toBeInTheDocument()
   expect(screen.getByText('+994501234567')).toBeInTheDocument()
+  expect(screen.queryByText(/may still go through/)).toBeNull() // no hidden warning on a normal payment
   expect(calls[0]!.body).toEqual({ phoneNumber: '+994501234567', fromCardId: 7, amount: '12.30' })
   enterPin()
   pay()
