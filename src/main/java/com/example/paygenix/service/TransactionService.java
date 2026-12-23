@@ -1,5 +1,6 @@
 package com.example.paygenix.service;
 
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.exceptions.ApiException;
 import com.example.paygenix.mapper.TransactionMapper;
 import com.example.paygenix.dto.response.TransactionsResponse;
@@ -15,7 +16,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -26,10 +26,8 @@ public class TransactionService {
     private final TransactionMapper mapper;
 
     @Transactional(readOnly = true)
-    public List<TransactionsResponse> getAll(){
-        log.info("Getting all transactions");
-        List<Transactions> list = transactionRepository.findAll();
-        return mapper.toResponseList(list);
+    public AdminPage<TransactionsResponse> getAll(int page, int size) {
+        return AdminPage.of(transactionRepository.findAllBy(AdminPage.newestFirst(page, size)), mapper::toResponseList);
     }
 
     @Transactional(readOnly = true)
@@ -42,7 +40,7 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionsResponse> getByCreationDateBetween(LocalDate startDate, LocalDate endDate){
+    public AdminPage<TransactionsResponse> getByCreationDateBetween(LocalDate startDate, LocalDate endDate, int page, int size) {
         log.info("Getting transactions between creation dates: {} and {}", startDate, endDate);
 
         if (startDate == null || endDate == null) {
@@ -58,12 +56,8 @@ public class TransactionService {
                 .atStartOfDay(ZoneOffset.UTC)
                 .toInstant();
 
-
-        List<Transactions> list = transactionRepository.findByCreationDateBetween(from, to)
-                        .orElseThrow(() -> new NotFoundException("Transactions not found"));
-        log.info("Transactions found between creation dates: {} and {}", startDate, endDate);
-        return mapper.toResponseList(list);
-
+        return AdminPage.of(transactionRepository.findByCreationDateBetween(from, to, AdminPage.newestFirst(page, size)),
+                mapper::toResponseList);
     }
 
 

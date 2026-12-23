@@ -1,5 +1,8 @@
 package com.example.paygenix.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.request.TransferRequest;
 import com.example.paygenix.dto.response.TransferResponse;
@@ -20,7 +23,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/transfer")
@@ -64,14 +66,16 @@ public class TransferController {
 
     @Operation(
             summary = "Get all transfers",
-            description = "Retrieves all transfers of all users (admin only)."
+            description = "Transfers of all users (admin only). Newest first, in pages."
     )
     @ApiResponse(responseCode = "200", description = "Transfer list retrieved successfully")
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping
-    public ResponseEntity<ApiResponseData<List<TransferResponse>>> getTransfers() {
+    public ResponseEntity<ApiResponseData<AdminPage<TransferResponse>>> getTransfers(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         log.info("Fetching all transfers");
-        List<TransferResponse> list = transferService.getAllTransfers();
+        AdminPage<TransferResponse> list = transferService.getAllTransfers(page, size);
         return ResponseEntity.ok(ApiResponseData.success(list));
     }
 

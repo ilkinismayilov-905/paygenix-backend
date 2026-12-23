@@ -1,5 +1,7 @@
 package com.example.paygenix.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import com.example.paygenix.entity.Cards;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +12,7 @@ import java.util.Optional;
 
 @Repository
 public interface CardRepository extends JpaRepository<Cards, Long> {
+    Slice<Cards> findAllBy(Pageable pageable); // T-166: a page without a count query
 
     Optional<Cards> findByPanHmac(String panHmac);
 

@@ -26,8 +26,8 @@ class ProblemReportTest extends IntegrationTest {
                 .isEqualTo("card 1234");
         mockMvc.perform(get("/api/v1/reports").header("Authorization", bearer(createUser(Role.ADMIN_ROLE))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[?(@.userId == %d)].referenceId".formatted(user.getId())).value("card 1234"))
-                .andExpect(jsonPath("$.data[?(@.userId == %d)].message".formatted(user.getId())).value("Charged twice"));
+                .andExpect(jsonPath("$.data.items[?(@.userId == %d)].referenceId".formatted(user.getId())).value("card 1234"))
+                .andExpect(jsonPath("$.data.items[?(@.userId == %d)].message".formatted(user.getId())).value("Charged twice"));
     }
 
     @Test

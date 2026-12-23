@@ -1,5 +1,6 @@
 package com.example.paygenix.service;
 
+import com.example.paygenix.admin.AdminPage;
 import org.springframework.http.HttpStatus;
 import java.time.Duration;
 import com.example.paygenix.repository.UserRepository;
@@ -123,8 +124,8 @@ public class CardService {
     }
 
     @Transactional(readOnly = true)
-    public List<CardResponse> getAllCards() {
-        return converter.toResponse(cardRepository.findAll());
+    public AdminPage<CardResponse> getAllCards(int page, int size) {
+        return AdminPage.of(cardRepository.findAllBy(AdminPage.newestFirst(page, size)), converter::toResponse);
     }
 
     @Transactional

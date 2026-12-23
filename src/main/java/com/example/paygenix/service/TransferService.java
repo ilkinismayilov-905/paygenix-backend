@@ -1,5 +1,6 @@
 package com.example.paygenix.service;
 
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.config.FeeProperties;
 import com.example.paygenix.mapper.TransferMapper;
 import com.example.paygenix.dto.request.TransferRequest;
@@ -98,10 +99,8 @@ public class TransferService {
         return mapper.mapToTransferResponse(transfer);
     }
 
-    public List<TransferResponse> getAllTransfers() {
-        log.info("Getting all transfers");
-        List<Transfer> transfers = transferRepository.findAll();
-        return mapper.mapToTransferResponseList(transfers);
+    public AdminPage<TransferResponse> getAllTransfers(int page, int size) {
+        return AdminPage.of(transferRepository.findAllBy(AdminPage.newestFirst(page, size)), mapper::mapToTransferResponseList);
     }
 
     public TransferResponse getTransferById(Long id) {

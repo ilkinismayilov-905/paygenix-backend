@@ -1,5 +1,6 @@
 package com.example.paygenix.controller;
 
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.request.CardRequest;
 import com.example.paygenix.dto.response.ActivityPage;
@@ -99,14 +100,16 @@ public class CardController {
         return ResponseEntity.ok(ApiResponseData.success(cardService.getMyCard(user, id)));
     }
 
-    @Operation(summary = "Get all cards", description = "Returns every card in the system (admin only).")
+    @Operation(summary = "Get all cards", description = "Cards of all users (admin only). Newest first, in pages.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "List of cards retrieved successfully")
     })
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping
-    public ResponseEntity<ApiResponseData<List<CardResponse>>> getAllCards() {
-        return ResponseEntity.ok(ApiResponseData.success(cardService.getAllCards()));
+    public ResponseEntity<ApiResponseData<AdminPage<CardResponse>>> getAllCards(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return ResponseEntity.ok(ApiResponseData.success(cardService.getAllCards(page, size)));
     }
 
     @Operation(summary = "Close a card", description = "Closes one of the logged-in user's cards. The balance must be zero.")

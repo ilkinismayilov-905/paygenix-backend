@@ -1,5 +1,7 @@
 package com.example.paygenix.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import com.example.paygenix.entity.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +13,7 @@ import java.util.Optional;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
+    Slice<User> findAllBy(Pageable pageable); // T-166: a page without a count query
     boolean existsByEmail(String email);
     // case-insensitive (T-101); lower() matches the users_username_lower_key index
     @Query("SELECT count(u) > 0 FROM User u WHERE lower(u.username) = lower(:username)")

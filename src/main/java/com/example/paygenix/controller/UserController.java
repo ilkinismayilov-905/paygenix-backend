@@ -1,5 +1,8 @@
 package com.example.paygenix.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import com.example.paygenix.admin.AdminPage;
 import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import com.example.paygenix.service.SessionService;
@@ -28,7 +31,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/user")
@@ -44,7 +46,7 @@ public class UserController {
 
     @Operation(
             summary = "Get all users",
-            description = "Retrieves a comprehensive list of all registered users in the system."
+            description = "All registered users (admin only). Newest first, in pages."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "User list retrieved successfully"),
@@ -52,9 +54,11 @@ public class UserController {
     })
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping
-    public ResponseEntity<ApiResponseData<List<UserResponse>>> getAllUsers() {
+    public ResponseEntity<ApiResponseData<AdminPage<UserResponse>>> getAllUsers(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         log.info("Fetching all users from the system");
-        List<UserResponse> list = userService.getAll();
+        AdminPage<UserResponse> list = userService.getAll(page, size);
         return ResponseEntity.ok(ApiResponseData.success(list));
     }
 

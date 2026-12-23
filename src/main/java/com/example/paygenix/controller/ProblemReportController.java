@@ -1,5 +1,8 @@
 package com.example.paygenix.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.request.CreateProblemReportRequest;
 import com.example.paygenix.dto.response.CreateProblemReportResponse;
@@ -19,7 +22,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/reports")
@@ -63,7 +65,7 @@ public class ProblemReportController {
 
     @Operation(
             summary = "Get all problem reports",
-            description = "Retrieves a list of all problem reports submitted by the user."
+            description = "Problem reports of all users (admin only). Newest first, in pages."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Reports retrieved successfully"),
@@ -71,9 +73,11 @@ public class ProblemReportController {
     })
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping
-    public ResponseEntity<ApiResponseData<List<ProblemReportResponse>>> getAllReports() {
+    public ResponseEntity<ApiResponseData<AdminPage<ProblemReportResponse>>> getAllReports(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         log.info("Fetching all problem reports (admin)");
-        List<ProblemReportResponse> reports = service.getAllReports();
+        AdminPage<ProblemReportResponse> reports = service.getAllReports(page, size);
 
         return ResponseEntity.ok(ApiResponseData.build(
                 HttpStatus.OK,

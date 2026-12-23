@@ -137,7 +137,7 @@ export interface paths {
         };
         /**
          * Get all transfers
-         * @description Retrieves all transfers of all users (admin only).
+         * @description Transfers of all users (admin only). Newest first, in pages.
          */
         get: operations["getTransfers"];
         put?: never;
@@ -201,7 +201,7 @@ export interface paths {
         };
         /**
          * Get all problem reports
-         * @description Retrieves a list of all problem reports submitted by the user.
+         * @description Problem reports of all users (admin only). Newest first, in pages.
          */
         get: operations["getAllReports"];
         put?: never;
@@ -225,7 +225,7 @@ export interface paths {
         };
         /**
          * Get all profiles
-         * @description Fetches a list of all profiles (Admin/Internal use).
+         * @description Profiles of all users (admin only). Newest first, in pages.
          */
         get: operations["getAllProfiles"];
         put?: never;
@@ -513,7 +513,7 @@ export interface paths {
         };
         /**
          * Get all cards
-         * @description Returns every card in the system (admin only).
+         * @description Cards of all users (admin only). Newest first, in pages.
          */
         get: operations["getAllCards"];
         put?: never;
@@ -821,7 +821,7 @@ export interface paths {
         };
         /**
          * Get all users
-         * @description Retrieves a comprehensive list of all registered users in the system.
+         * @description All registered users (admin only). Newest first, in pages.
          */
         get: operations["getAllUsers"];
         put?: never;
@@ -861,7 +861,7 @@ export interface paths {
         };
         /**
          * Get all transactions
-         * @description Retrieves all transactions of all users (admin only).
+         * @description Transactions of all users (admin only). Newest first, in pages.
          */
         get: operations["getAllTransactions"];
         put?: never;
@@ -901,7 +901,7 @@ export interface paths {
         };
         /**
          * Filter transactions by date range
-         * @description Retrieves transactions created between two specified dates (inclusive).
+         * @description Retrieves transactions created between two specified dates (inclusive). Newest first, in pages.
          */
         get: operations["getTransactionsBetweenDates"];
         put?: never;
@@ -981,7 +981,7 @@ export interface paths {
         };
         /**
          * Get transaction history
-         * @description Retrieves a list of all past payment transactions for the authenticated user.
+         * @description Payment transactions of all users (admin only). Newest first, in pages.
          */
         get: operations["getPaymentHistory"];
         put?: never;
@@ -1773,29 +1773,53 @@ export interface components {
             message?: string;
             data?: components["schemas"]["AdminReportItem"];
         };
-        ApiResponseDataListUserResponse: {
-            /** Format: date-time */
-            timestamp?: string;
+        AdminPageUserResponse: {
+            items?: components["schemas"]["UserResponse"][];
             /** Format: int32 */
-            status?: number;
-            message?: string;
-            data?: components["schemas"]["UserResponse"][];
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
         };
-        ApiResponseDataListTransferResponse: {
+        ApiResponseDataAdminPageUserResponse: {
             /** Format: date-time */
             timestamp?: string;
             /** Format: int32 */
             status?: number;
             message?: string;
-            data?: components["schemas"]["TransferResponse"][];
+            data?: components["schemas"]["AdminPageUserResponse"];
         };
-        ApiResponseDataListTransactionsResponse: {
+        AdminPageTransferResponse: {
+            items?: components["schemas"]["TransferResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
+        };
+        ApiResponseDataAdminPageTransferResponse: {
             /** Format: date-time */
             timestamp?: string;
             /** Format: int32 */
             status?: number;
             message?: string;
-            data?: components["schemas"]["TransactionsResponse"][];
+            data?: components["schemas"]["AdminPageTransferResponse"];
+        };
+        AdminPageTransactionsResponse: {
+            items?: components["schemas"]["TransactionsResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
+        };
+        ApiResponseDataAdminPageTransactionsResponse: {
+            /** Format: date-time */
+            timestamp?: string;
+            /** Format: int32 */
+            status?: number;
+            message?: string;
+            data?: components["schemas"]["AdminPageTransactionsResponse"];
         };
         TransactionsResponse: {
             transactionId?: string;
@@ -1848,13 +1872,21 @@ export interface components {
             expiresAt?: string;
             viewed?: boolean;
         };
-        ApiResponseDataListProblemReportResponse: {
+        AdminPageProblemReportResponse: {
+            items?: components["schemas"]["ProblemReportResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
+        };
+        ApiResponseDataAdminPageProblemReportResponse: {
             /** Format: date-time */
             timestamp?: string;
             /** Format: int32 */
             status?: number;
             message?: string;
-            data?: components["schemas"]["ProblemReportResponse"][];
+            data?: components["schemas"]["AdminPageProblemReportResponse"];
         };
         ProblemReportResponse: {
             /** Format: int64 */
@@ -1870,21 +1902,37 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        ApiResponseDataListEditProfileResponse: {
-            /** Format: date-time */
-            timestamp?: string;
+        AdminPageEditProfileResponse: {
+            items?: components["schemas"]["EditProfileResponse"][];
             /** Format: int32 */
-            status?: number;
-            message?: string;
-            data?: components["schemas"]["EditProfileResponse"][];
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
         };
-        ApiResponseDataListPaymentTransactionResponse: {
+        ApiResponseDataAdminPageEditProfileResponse: {
             /** Format: date-time */
             timestamp?: string;
             /** Format: int32 */
             status?: number;
             message?: string;
-            data?: components["schemas"]["PaymentTransactionResponse"][];
+            data?: components["schemas"]["AdminPageEditProfileResponse"];
+        };
+        AdminPagePaymentTransactionResponse: {
+            items?: components["schemas"]["PaymentTransactionResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
+        };
+        ApiResponseDataAdminPagePaymentTransactionResponse: {
+            /** Format: date-time */
+            timestamp?: string;
+            /** Format: int32 */
+            status?: number;
+            message?: string;
+            data?: components["schemas"]["AdminPagePaymentTransactionResponse"];
         };
         PaymentTransactionResponse: {
             transactionId?: string;
@@ -1925,13 +1973,21 @@ export interface components {
             commissionPercent?: string;
             cashbackPercent?: string;
         };
-        ApiResponseDataListCardResponse: {
+        AdminPageCardResponse: {
+            items?: components["schemas"]["CardResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            hasNext?: boolean;
+        };
+        ApiResponseDataAdminPageCardResponse: {
             /** Format: date-time */
             timestamp?: string;
             /** Format: int32 */
             status?: number;
             message?: string;
-            data?: components["schemas"]["CardResponse"][];
+            data?: components["schemas"]["AdminPageCardResponse"];
         };
         ApiResponseDataCardResponse: {
             /** Format: date-time */
@@ -1940,6 +1996,14 @@ export interface components {
             status?: number;
             message?: string;
             data?: components["schemas"]["CardResponse"];
+        };
+        ApiResponseDataListCardResponse: {
+            /** Format: date-time */
+            timestamp?: string;
+            /** Format: int32 */
+            status?: number;
+            message?: string;
+            data?: components["schemas"]["CardResponse"][];
         };
         ActivityItem: {
             /** Format: int64 */
@@ -2413,7 +2477,10 @@ export interface operations {
     };
     getTransfers: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2426,7 +2493,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListTransferResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageTransferResponse"];
                 };
             };
         };
@@ -2626,7 +2693,10 @@ export interface operations {
     };
     getAllReports: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2639,7 +2709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListProblemReportResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageProblemReportResponse"];
                 };
             };
             /** @description Unauthorized access */
@@ -2648,7 +2718,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListProblemReportResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageProblemReportResponse"];
                 };
             };
         };
@@ -2706,7 +2776,10 @@ export interface operations {
     };
     getAllProfiles: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2719,7 +2792,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListEditProfileResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageEditProfileResponse"];
                 };
             };
         };
@@ -3639,7 +3712,10 @@ export interface operations {
     };
     getAllCards: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3652,7 +3728,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListCardResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageCardResponse"];
                 };
             };
         };
@@ -4399,7 +4475,10 @@ export interface operations {
     };
     getAllUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4412,7 +4491,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListUserResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageUserResponse"];
                 };
             };
             /** @description Unauthorized access */
@@ -4421,7 +4500,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListUserResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageUserResponse"];
                 };
             };
         };
@@ -4463,7 +4542,10 @@ export interface operations {
     };
     getAllTransactions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4476,7 +4558,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListTransactionsResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageTransactionsResponse"];
                 };
             };
         };
@@ -4525,6 +4607,8 @@ export interface operations {
                  * @example 31-12-2024
                  */
                 end: string;
+                page?: number;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -4538,7 +4622,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListTransactionsResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageTransactionsResponse"];
                 };
             };
             /** @description Invalid date format or range */
@@ -4547,7 +4631,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListTransactionsResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPageTransactionsResponse"];
                 };
             };
         };
@@ -4634,7 +4718,10 @@ export interface operations {
     };
     getPaymentHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4647,7 +4734,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDataListPaymentTransactionResponse"];
+                    "*/*": components["schemas"]["ApiResponseDataAdminPagePaymentTransactionResponse"];
                 };
             };
         };

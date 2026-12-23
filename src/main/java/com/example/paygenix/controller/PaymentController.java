@@ -1,5 +1,8 @@
 package com.example.paygenix.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.dto.ApiResponseData;
 import com.example.paygenix.dto.request.ConfirmPaymentRequest;
 import com.example.paygenix.dto.request.PaymentRequest;
@@ -23,7 +26,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/payment")
@@ -104,16 +106,18 @@ public class PaymentController {
 
     @Operation(
             summary = "Get transaction history",
-            description = "Retrieves a list of all past payment transactions for the authenticated user."
+            description = "Payment transactions of all users (admin only). Newest first, in pages."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Transaction history retrieved successfully")
     })
     @PreAuthorize("hasRole('ADMIN_ROLE')")
     @GetMapping("/history")
-    public ResponseEntity<ApiResponseData<List<PaymentTransactionResponse>>> getPaymentHistory() {
+    public ResponseEntity<ApiResponseData<AdminPage<PaymentTransactionResponse>>> getPaymentHistory(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         log.info("Fetching payment transaction history");
-        List<PaymentTransactionResponse> list = ptService.getHistory();
+        AdminPage<PaymentTransactionResponse> list = ptService.getHistory(page, size);
         return ResponseEntity.ok(ApiResponseData.success(list));
     }
 }

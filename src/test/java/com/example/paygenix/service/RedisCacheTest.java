@@ -32,7 +32,7 @@ class RedisCacheTest extends IntegrationTest {
     @Autowired org.springframework.context.ApplicationContext applicationContext;
 
     @Test
-    void partialProfileUpdateSucceedsAndRefreshesTheCachedList() throws Exception {
+    void aProfileUpdateShowsInTheAdminListAtOnce() throws Exception {
         User user = createUser();
         editProfileRepository.save(EditProfile.builder().email(user.getEmail()).fullName(user.getFullname())
                 .phoneNumber("+994501234567").dateOfBirth(LocalDate.of(1990, 1, 1)).gender(Gender.MALE).user(user).build());
@@ -41,18 +41,14 @@ class RedisCacheTest extends IntegrationTest {
         mockMvc.perform(get("/api/v1/profile").header("Authorization", admin)).andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/profile").header("Authorization", bearer(user))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"Cached Name\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\"New Name\"}"))
                 .andExpect(status().isCreated());
 
-        // first call fills the cache, second one is read back from Redis
+        // T-166: a page is read from the database; everyone's profiles are not copied into Redis
+        mockMvc.perform(get("/api/v1/profile").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].fullName", hasItem("New Name")));
         assertThat(redis.hasKey("editProfileAll::all")).isFalse();
-        for (int i = 0; i < 2; i++) {
-            mockMvc.perform(get("/api/v1/profile").header("Authorization", admin))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data[*].fullName", hasItem("Cached Name")));
-            assertThat(redis.hasKey("editProfileAll::all")).isTrue();
-        }
-        assertExpiresWithin("editProfileAll::all", 600);
     }
 
     @Test

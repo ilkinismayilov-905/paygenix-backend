@@ -67,8 +67,9 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-163 | Transfer ids carry a full random UUID (the column is unique, short ones could repeat); the API refuses to start with a `JWT_SECRET` under 32 bytes |
 | T-164 | Dates follow the chosen language (own Azerbaijani month names: Chrome has none); each page names its tab (`handle.title` in `router.tsx`); stories can be paused |
 | T-165 | nginx logs requests without the query string (`frontend/nginx/test-access-log.sh` in CI); Redis keeps its data in the named volume `redisdata` with an append-only file |
+| T-166 | **Breaking for other API clients:** the older admin lists (`GET` user, profile, cards, transfer, transaction, transaction/between, payment/history, reports) answer in pages like `/admin/users`: `page`, `size` (at most 50), `{items, page, size, hasNext}`, newest first; the Redis copy of all profiles is gone |
 
-New tasks are numbered from T-166 on.
+New tasks are numbered from T-167 on.
 
 Done in PR #111 without a task id (number them if the old list had them):
 

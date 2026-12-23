@@ -1,6 +1,6 @@
 package com.example.paygenix.service;
 
-import com.example.paygenix.cache.CacheNames;
+import com.example.paygenix.admin.AdminPage;
 import com.example.paygenix.dto.request.EditProfileRequest;
 import com.example.paygenix.dto.response.EditProfileResponse;
 import com.example.paygenix.entity.EditProfile;
@@ -14,15 +14,12 @@ import com.example.paygenix.repository.EditProfileRepository;
 import com.example.paygenix.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +34,6 @@ public class EditProfileService {
     static final long MAX_PHOTO_BYTES = 5L * 1024 * 1024;
 
     @Transactional
-    @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
     public EditProfileResponse editProfile(EditProfileRequest editProfile, Long userId) {
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
@@ -72,7 +68,6 @@ public class EditProfileService {
      * Sets or replaces the photo. Needs a saved profile (409 PROFILE_REQUIRED), so a photo never waits for a profile
      * that may not come. The upload runs outside any transaction; the replaced photo is removed afterwards.
      */
-    @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
     public EditProfileResponse editProfilePhoto(Long userId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw ApiException.validation("file: is required");
@@ -106,7 +101,6 @@ public class EditProfileService {
         return withPhotoUrl(saved);
     }
 
-    @CacheEvict(cacheNames = CacheNames.EDIT_PROFILE_ALL, allEntries = true)
     public void removeProfilePhoto(Long userId) {
         String removed = transactionTemplate.execute(tx -> editProfileRepository.findByUserIdForUpdate(userId).map(ep -> {
             String old = ep.getObjectName();
@@ -146,11 +140,7 @@ public class EditProfileService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheNames.EDIT_PROFILE_ALL, key = "'all'")
-    public List<EditProfileResponse> getAll() {
-        log.info("Finding All UserProfile data");
-        List<EditProfile> editProfiles = editProfileRepository.findAll();
-
-        return mapper.toEditProfileResponseList(editProfiles);
+    public AdminPage<EditProfileResponse> getAll(int page, int size) {
+        return AdminPage.of(editProfileRepository.findAllBy(AdminPage.newestFirst(page, size)), mapper::toEditProfileResponseList);
     }
 }
