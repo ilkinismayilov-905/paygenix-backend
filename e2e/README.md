@@ -30,6 +30,7 @@ funding a card with a balanced `OPENING_BALANCE` posting (a top-up needs Stripe)
    REFRESH_COOKIE_SECURE=false
    LOGIN_IP_MAX_ATTEMPTS=100000
    USERNAME_CHECK_IP_MAX_ATTEMPTS=100000
+   SIGN_UP_MAIL_IP_MAX=100000
    ```
 
    then `./mvnw spring-boot:run`.

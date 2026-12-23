@@ -18,8 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
@@ -43,6 +41,7 @@ public class OnboardingChangePinService {
     private final UserRepository userRepo;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
+    private final AfterCommitMail afterCommitMail;
     private final OnboardingChangePinRepository changePinRepository;
     private final RedisTemplate<String, Object> redisTemplate;
     private final PinValidationService pinValidationService;
@@ -69,7 +68,7 @@ public class OnboardingChangePinService {
         notifyPinChangedAfterCommit(user.getId(), user.getEmail());
     }
 
-    @Transactional
+    // Not @Transactional: the mail is sent here, and no database connection may wait for the mail server (T-154).
     public ChangePinStartResponse startRecovery(Long userId) {
         User user = userRepo.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
@@ -204,22 +203,12 @@ public class OnboardingChangePinService {
     }
 
     private void notifyPinChangedAfterCommit(Long userId, String email) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    String token = sessionService.issueSignOutAllToken(userId);
-                    String url = UriComponentsBuilder.fromUriString(frontendUrl)
-                            .path("/security/sign-out")
-                            .queryParam("token", token)
-                            .build().toUriString();
-                    emailService.sendPinChanged(email, url);
-                } catch (RuntimeException e) {
-                    // class name only: mail exception messages can carry the recipient address
-                    log.warn("Could not send PIN-changed alert for user {}: {}",
-                            userId, e.getClass().getSimpleName());
-                }
-            }
+        afterCommitMail.send("the PIN-changed alert for user " + userId, () -> {
+            String url = UriComponentsBuilder.fromUriString(frontendUrl)
+                    .path("/security/sign-out")
+                    .queryParam("token", sessionService.issueSignOutAllToken(userId))
+                    .build().toUriString();
+            emailService.sendPinChanged(email, url);
         });
     }
 

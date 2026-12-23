@@ -410,6 +410,7 @@ export const en = {
   'signUp.username': 'Username',
   'signUp.usernameHint': '3–30 letters, digits, dots or underscores. Others can find you by it.',
   'signUp.usernameTaken': 'That username is taken. Try another one.',
+  'signUp.mailLimit': 'Too many codes requested. Try again in {hours} h.',
   'signUp.usernameLimit': 'Too many tries. Try again in {minutes} min.',
   'signUp.password': 'Password',
   'signUp.passwordRulesUnmet': 'The password does not meet the requirements yet.',

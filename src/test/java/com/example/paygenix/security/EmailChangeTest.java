@@ -29,6 +29,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -60,7 +61,7 @@ class EmailChangeTest extends IntegrationTest {
         confirm(session.token(), sentCode(newEmail)).andExpect(status().isOk());
 
         assertThat(userRepository.findById(user.getId()).orElseThrow().getEmail()).isEqualTo(newEmail);
-        verify(emailService).sendEmailChanged(user.getEmail());
+        verify(emailService, timeout(5000)).sendEmailChanged(user.getEmail());
         int me = mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + session.token()))
                 .andReturn().getResponse().getStatus();
         assertThat(me).isIn(302, 401);

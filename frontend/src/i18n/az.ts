@@ -413,6 +413,7 @@ export const az: Record<keyof typeof en, string> = {
   'signUp.username': 'İstifadəçi adı',
   'signUp.usernameHint': '3–30 hərf, rəqəm, nöqtə və ya alt xətt. Başqaları sizi bununla tapa bilər.',
   'signUp.usernameTaken': 'Bu istifadəçi adı artıq tutulub. Başqasını yoxlayın.',
+  'signUp.mailLimit': 'Çox sayda kod istənilib. {hours} saat sonra yenidən cəhd edin.',
   'signUp.usernameLimit': 'Çox sayda cəhd. {minutes} dəq. sonra yenidən cəhd edin.',
   'signUp.password': 'Parol',
   'signUp.passwordRulesUnmet': 'Parol hələ tələblərə cavab vermir.',

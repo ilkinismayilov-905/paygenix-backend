@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -81,7 +82,7 @@ class ChangePinTest extends IntegrationTest {
         transactionTemplate.executeWithoutResult(tx -> pinValidationService.validatePin(user.getId(), "654321"));
 
         ArgumentCaptor<String> linkCaptor = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendPinChanged(eq(user.getEmail()), linkCaptor.capture());
+        verify(emailService, timeout(5000)).sendPinChanged(eq(user.getEmail()), linkCaptor.capture());
         String link = linkCaptor.getValue();
         assertThat(link).startsWith("http://localhost:3000/security/sign-out?token=");
         String token = UriComponentsBuilder.fromUriString(link).build().getQueryParams().getFirst("token");
@@ -159,7 +160,7 @@ class ChangePinTest extends IntegrationTest {
 
         // lock cleared: the new PIN works right away
         transactionTemplate.executeWithoutResult(tx -> pinValidationService.validatePin(user.getId(), "246810"));
-        verify(emailService).sendPinChanged(eq(user.getEmail()), ArgumentCaptor.forClass(String.class).capture());
+        verify(emailService, timeout(5000)).sendPinChanged(eq(user.getEmail()), ArgumentCaptor.forClass(String.class).capture());
     }
 
     @Test

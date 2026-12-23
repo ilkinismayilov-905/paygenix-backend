@@ -24,8 +24,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -57,6 +55,7 @@ public class KycService {
     private final KycDocumentStorage storage;
     private final StringRedisTemplate redis;
     private final EmailService emailService;
+    private final AfterCommitMail afterCommitMail;
     private final TransactionTemplate transactionTemplate;
 
     @Transactional(readOnly = true)
@@ -191,19 +190,9 @@ public class KycService {
         return k;
     }
 
-    // after commit: no row lock held during SMTP, and no mail for a decision that rolled back
+    // the decision stands without the mail; the user also sees it in the app
     private void notifyAfterCommit(String email, boolean approved, String reason) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    emailService.sendKycDecision(email, approved, reason);
-                } catch (RuntimeException e) {
-                    // the decision stands; the user also sees it in the app
-                    log.warn("Could not send the KYC decision mail: {}", e.getClass().getSimpleName());
-                }
-            }
-        });
+        afterCommitMail.send("a KYC decision", () -> emailService.sendKycDecision(email, approved, reason));
     }
 
     private String fullNameOf(User owner) {

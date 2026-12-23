@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -153,8 +154,8 @@ class AdminToolsTest extends IntegrationTest {
         assertThatThrownBy(() -> jdbc.update("DELETE FROM admin_audit_logs WHERE target_user_id = ?", user.getId()))
                 .hasMessageContaining("append-only");
 
-        verify(emailService).sendEmailChanged(oldEmail);
-        verify(emailService).sendAdminEmailAssigned(newEmail);
+        verify(emailService, timeout(5000)).sendEmailChanged(oldEmail);
+        verify(emailService, timeout(5000)).sendAdminEmailAssigned(newEmail);
     }
 
     @Test
@@ -220,7 +221,7 @@ class AdminToolsTest extends IntegrationTest {
         User reloaded = userRepository.findById(verified.getId()).orElseThrow();
         assertThat(reloaded.getEmail()).isEqualTo(googleNew);
         assertThat(reloaded.getPublicUsername()).isEqualTo(googleNew);
-        verify(emailService).sendAdminEmailAssigned(googleNew);
+        verify(emailService, timeout(5000)).sendAdminEmailAssigned(googleNew);
     }
 
     private org.springframework.test.web.servlet.ResultActions changeEmail(User caller, Long targetId, String email, String reason)
