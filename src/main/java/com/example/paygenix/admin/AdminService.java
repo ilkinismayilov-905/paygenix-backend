@@ -33,7 +33,8 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Admin tools: find users and lock or unlock them; work through problem reports. Every action is logged. */
+/** Admin tools: find users and lock or unlock them; work through problem reports. Every action is logged;
+ * locks, unlocks and email changes also go to the append-only audit log. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -57,8 +58,9 @@ public class AdminService {
         return new AdminPage<>(slice.map(this::item).toList(), page, size, slice.hasNext());
     }
 
+    /** Setting the state the account already has writes no audit entry (T-159). */
     @Transactional
-    public AdminUserItem setLocked(User admin, Long userId, boolean locked) {
+    public AdminUserItem setLocked(User admin, Long userId, boolean locked, String reason) {
         User user = users.findByIdForUpdate(userId).orElseThrow(() -> new NotFoundException("User not found"));
         if (user.getId().equals(admin.getId())) {
             throw new ApiException(HttpStatus.CONFLICT, "CANNOT_LOCK_SELF", "You cannot lock your own account");
@@ -66,10 +68,23 @@ public class AdminService {
         if (user.getRoles().contains(Role.ADMIN_ROLE)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ADMIN_TARGET", "Admins are locked and unlocked in the database only");
         }
-        user.setStatus(locked ? User.Status.LOCKED : User.Status.ACTIVE);
+        User.Status before = user.getStatus() == null ? User.Status.ACTIVE : user.getStatus();
+        User.Status after = locked ? User.Status.LOCKED : User.Status.ACTIVE;
         if (locked) {
-            sessionService.revokeAll(user.getId()); // signed out everywhere at once
+            sessionService.revokeAll(userId); // signed out everywhere at once
         }
+        if (before == after) {
+            return item(user);
+        }
+        user.setStatus(after);
+        auditLogs.save(AdminAuditLog.builder()
+                .adminId(admin.getId())
+                .targetUserId(userId)
+                .action(locked ? "LOCK" : "UNLOCK")
+                .oldValue(before.name())
+                .newValue(after.name())
+                .reason(reason)
+                .build());
         log.info("User {} {} by admin {}", user.getId(), locked ? "locked" : "unlocked", admin.getId());
         return item(user);
     }

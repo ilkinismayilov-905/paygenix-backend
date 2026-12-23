@@ -59,14 +59,14 @@ class AdminToolsTest extends IntegrationTest {
         String token = bearer(user);
         mockMvc.perform(get("/api/v1/auth/me").header("Authorization", token)).andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/admin/users/{id}/lock", user.getId()).header("Authorization", bearer(admin)))
+        setLocked(admin, user.getId(), "lock", "Ticket #7")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("LOCKED"));
         mockMvc.perform(get("/api/v1/auth/me").header("Authorization", token)).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + user.getEmail() + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 
-        mockMvc.perform(post("/api/v1/admin/users/{id}/unlock", user.getId()).header("Authorization", bearer(admin)))
+        setLocked(admin, user.getId(), "unlock", "Ticket #7")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("ACTIVE"));
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + user.getEmail() + "\",\"password\":\"" + PASSWORD + "\"}"))
@@ -76,13 +76,13 @@ class AdminToolsTest extends IntegrationTest {
     @Test
     void notYourselfNotAdminsAndOnlyForAdmins() throws Exception {
         User admin = createUser(Role.ADMIN_ROLE);
-        mockMvc.perform(post("/api/v1/admin/users/{id}/lock", admin.getId()).header("Authorization", bearer(admin)))
+        setLocked(admin, admin.getId(), "lock", "Ticket #7")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CANNOT_LOCK_SELF"));
-        mockMvc.perform(post("/api/v1/admin/users/{id}/lock", createUser(Role.ADMIN_ROLE).getId()).header("Authorization", bearer(admin)))
+        setLocked(admin, createUser(Role.ADMIN_ROLE).getId(), "lock", "Ticket #7")
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_TARGET"));
         User user = createUser();
         mockMvc.perform(get("/api/v1/admin/users").header("Authorization", bearer(user))).andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/admin/users/{id}/lock", createUser().getId()).header("Authorization", bearer(user)))
+        setLocked(user, createUser().getId(), "lock", "Ticket #7")
                 .andExpect(status().isForbidden());
     }
 
@@ -234,5 +234,43 @@ class AdminToolsTest extends IntegrationTest {
 
     private int auditCount(Long targetId) {
         return jdbc.queryForObject("SELECT count(*) FROM admin_audit_logs WHERE target_user_id = ?", Integer.class, targetId);
+    }
+
+    // T-159: who locked or unlocked an account, and why, stays in the append-only audit log
+    @Test
+    void locksAndUnlocksAreAuditedWithAReason() throws Exception {
+        User admin = createUser(Role.ADMIN_ROLE);
+        User user = createUser();
+
+        setLocked(admin, user.getId(), "lock", "  Stolen phone, ticket #12  ").andExpect(status().isOk());
+        setLocked(admin, user.getId(), "lock", "Pressed twice").andExpect(status().isOk()); // nothing changed: no entry
+        setLocked(admin, user.getId(), "unlock", "Owner confirmed").andExpect(status().isOk());
+
+        assertThat(jdbc.queryForList("SELECT admin_id, action, old_value, new_value, reason FROM admin_audit_logs "
+                + "WHERE target_user_id = ? ORDER BY id", user.getId())).containsExactly(
+                Map.of("admin_id", admin.getId(), "action", "LOCK", "old_value", "ACTIVE", "new_value", "LOCKED",
+                        "reason", "Stolen phone, ticket #12"),
+                Map.of("admin_id", admin.getId(), "action", "UNLOCK", "old_value", "LOCKED", "new_value", "ACTIVE",
+                        "reason", "Owner confirmed"));
+    }
+
+    @Test
+    void aLockWithoutAReasonIsRefused() throws Exception {
+        User admin = createUser(Role.ADMIN_ROLE);
+        User user = createUser();
+        for (String reason : new String[]{"   ", "x".repeat(501)}) {
+            setLocked(admin, user.getId(), "lock", reason).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus()).isNotEqualTo(User.Status.LOCKED);
+        assertThat(auditCount(user.getId())).isZero();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions setLocked(User caller, Long targetId, String action, String reason)
+            throws Exception {
+        return mockMvc.perform(post("/api/v1/admin/users/{id}/" + action, targetId)
+                .header("Authorization", bearer(caller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"" + reason + "\"}"));
     }
 }

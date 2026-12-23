@@ -677,7 +677,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unlock a user */
+        /**
+         * Unlock a user
+         * @description The reason goes to the append-only audit log.
+         */
         post: operations["unlock"];
         delete?: never;
         options?: never;
@@ -696,7 +699,7 @@ export interface paths {
         put?: never;
         /**
          * Lock a user
-         * @description Sign-in and every session stop at once. Not for yourself or other admins.
+         * @description Sign-in and every session stop at once. Not for yourself or other admins. The reason goes to the append-only audit log.
          */
         post: operations["lock"];
         delete?: never;
@@ -1662,6 +1665,9 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+        };
+        AdminLockRequest: {
+            reason: string;
         };
         AdminUserItem: {
             /** Format: int64 */
@@ -3992,10 +3998,50 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLockRequest"];
+            };
+        };
         responses: {
-            /** @description OK */
+            /** @description Unlocked */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description Blank reason or longer than 500 characters (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description The user is an admin (ADMIN_TARGET) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description No such user (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description Your own account (CANNOT_LOCK_SELF) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4014,10 +4060,23 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLockRequest"];
+            };
+        };
         responses: {
             /** @description Locked */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataAdminUserItem"];
+                };
+            };
+            /** @description Blank reason or longer than 500 characters (VALIDATION_FAILED) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

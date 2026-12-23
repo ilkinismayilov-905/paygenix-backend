@@ -293,6 +293,7 @@ export const az: Record<keyof typeof en, string> = {
   'admin.users.unlockTitle': '@{name} blokdan çıxarılsın?',
   'admin.users.lockBody': 'Bütün cihazlardan çıxış ediləcək və blok açılana qədər daxil ola bilməyəcək. Pulu yerində qalır.',
   'admin.users.unlockBody': 'Yenidən daxil ola biləcək.',
+  'admin.users.lockReasonHint': 'Audit jurnalında daimi saxlanılır. İstifadəçi bunu görmür.',
   'admin.users.locked': '@{name} bloklandı.',
   'admin.users.unlocked': '@{name} blokdan çıxarıldı.',
   'admin.users.self': 'Öz hesabınızı bloklaya bilməzsiniz.',

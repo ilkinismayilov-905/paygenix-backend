@@ -2412,6 +2412,7 @@
       "post" : {
         "tags" : [ "Admin: users and reports" ],
         "summary" : "Unlock a user",
+        "description" : "The reason goes to the append-only audit log.",
         "operationId" : "unlock",
         "parameters" : [ {
           "name" : "id",
@@ -2422,9 +2423,59 @@
             "format" : "int64"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminLockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Unlocked",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Blank reason or longer than 500 characters (VALIDATION_FAILED)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "The user is an admin (ADMIN_TARGET)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such user (NOT_FOUND)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Your own account (CANNOT_LOCK_SELF)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -2443,7 +2494,7 @@
       "post" : {
         "tags" : [ "Admin: users and reports" ],
         "summary" : "Lock a user",
-        "description" : "Sign-in and every session stop at once. Not for yourself or other admins.",
+        "description" : "Sign-in and every session stop at once. Not for yourself or other admins. The reason goes to the append-only audit log.",
         "operationId" : "lock",
         "parameters" : [ {
           "name" : "id",
@@ -2454,9 +2505,29 @@
             "format" : "int64"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminLockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "Locked",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataAdminUserItem"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Blank reason or longer than 500 characters (VALIDATION_FAILED)",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -4744,6 +4815,17 @@
           }
         },
         "required" : [ "email", "password" ]
+      },
+      "AdminLockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "AdminUserItem" : {
         "type" : "object",
