@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import { api } from '../api/client'
+import { api, retryAfterMinutes } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 import { Alert, Button, TextField } from '../ui'
@@ -36,6 +36,7 @@ export default function ReportProblem() {
     try {
       const { data, response } = await api.POST('/api/v1/reports', { body: form })
       if (response.ok) return setSent(data?.data?.id ?? 0)
+      if (response.status === 429) return setError(t('report.limit', { hours: Math.ceil((retryAfterMinutes(response) ?? 1440) / 60) }))
       setError(t(response.status === 400 ? 'signUp.invalid' : 'report.failed'))
     } catch {
       setError(t('report.failed'))

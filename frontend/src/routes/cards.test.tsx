@@ -169,3 +169,13 @@ test('a non-numeric card id asks nothing and says not found', async () => {
   expect(await screen.findByText('This card does not exist or was closed.')).toBeInTheDocument()
   expect(activityAsked).toHaveLength(0)
 })
+
+test.each([
+  [409, 'CARD_LIMIT', {}, 'You have the most cards an account can have. Close one to open another.'],
+  [429, 'CARD_ISSUE_LIMIT', { 'Retry-After': '5400' }, 'Too many new cards today. Try again in 2 h.'],
+])('%s %s explains the card limit', async (status, code, headers, text) => {
+  issue = () => new Response(JSON.stringify({ code }), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/cards'] })} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Issue a card' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(text)
+})

@@ -827,6 +827,16 @@
                 }
               }
             }
+          },
+          "429" : {
+            "description" : "More than 10 reports in a day (PROBLEM_REPORT_LIMIT), with Retry-After",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataCreateProblemReportResponse"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -2072,8 +2082,28 @@
               }
             }
           },
+          "409" : {
+            "description" : "The user already has 10 open cards (CARD_LIMIT)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataIssuedCardResponse"
+                }
+              }
+            }
+          },
           "422" : {
             "description" : "Idempotency-Key already used for a different request",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDataIssuedCardResponse"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "More than 20 cards issued in a day (CARD_ISSUE_LIMIT), with Retry-After",
             "content" : {
               "*/*" : {
                 "schema" : {

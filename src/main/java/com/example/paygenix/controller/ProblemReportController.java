@@ -38,7 +38,8 @@ public class ProblemReportController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Problem report created successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid report data"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized access")
+            @ApiResponse(responseCode = "401", description = "Unauthorized access"),
+            @ApiResponse(responseCode = "429", description = "More than 10 reports in a day (PROBLEM_REPORT_LIMIT), with Retry-After")
     })
     @PostMapping
     public ResponseEntity<ApiResponseData<CreateProblemReportResponse>> createProblemReport(
