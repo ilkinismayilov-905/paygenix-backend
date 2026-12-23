@@ -52,7 +52,7 @@ T-136, T-138, T-140, and everything in the table. The latest ones:
 | T-108 | Admins can change a KYC-verified user's email (append-only `admin_audit_logs`, V23; signs out everywhere, notifies both addresses) |
 | T-150 | Postgres and Redis published on loopback only; Caddy's ports configurable for a server where 80/443 are taken |
 | T-151 | `MAIL_FROM` sender address (Resend SMTP) |
-| T-152 | vite 8.3.7 and parse5 8.1.1: the weekly dependency scan failed on GHSA-p4f5-76q4-ffq7 (2026-12-21) |
+| T-152 | Dependency advisories that failed the CI scan: Spring Boot 4.0.11 (with Tomcat 11.0.30), vite 8.3.7, parse5 8.1.1 |
 
 New tasks are numbered from T-153 on.
 
